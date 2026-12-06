@@ -256,12 +256,34 @@ export const docReaderTests = (files: ReadonlyArray<string>) =>
     ? ["apps/server/src/cloud/ConnectReachability.test.ts"]
     : [];
 
+export function pullRequestCheckPart(part: string, typecheckAndTest: boolean) {
+  if (part === "all") return { runOtherChecks: true, runVitest: true, shard: [] };
+  if (!typecheckAndTest) return undefined;
+  if (part === "checks") return { runOtherChecks: true, runVitest: false, shard: [] };
+  const match = /^([1-9]\d*)\/([1-9]\d*)$/.exec(part);
+  if (match === null) return undefined;
+  const index = Number(match[1]);
+  const count = Number(match[2]);
+  if (!Number.isSafeInteger(index) || !Number.isSafeInteger(count) || index > count) {
+    return undefined;
+  }
+  return { runOtherChecks: false, runVitest: true, shard: ["--shard", part] };
+}
+
 const checkChanged = Effect.fn("checkChanged")(function* (input: {
   readonly ref: Option.Option<string>;
   readonly typecheckAndTest: boolean;
+  readonly ciPart: string;
   readonly concurrency: Option.Option<number>;
   readonly timeout: Option.Option<number>;
 }) {
+  const part = pullRequestCheckPart(input.ciPart, input.typecheckAndTest);
+  if (part === undefined) {
+    return yield* Effect.fail(
+      "check:changed: --ci-part must be all, checks, or INDEX/COUNT with --typecheck-and-test.",
+    );
+  }
+  const { runOtherChecks, runVitest, shard } = part;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -305,7 +327,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   const inputKey = Effect.gen(function* () {
     const hash = NodeCrypto.createHash("sha256");
     // CI changes test behavior (vite.config.ts rejects .only under CI).
-    hash.update(`${process.version}\0${base}\0${ci}\0`);
+    hash.update(`${process.version}\0${base}\0${ci}\0${input.ciPart}\0`);
     hash.update(
       yield* git(root, [
         "diff",
@@ -532,7 +554,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
           command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
         )
       : []),
-    ...(affected.length > 0
+    ...(runOtherChecks && affected.length > 0
       ? [
           {
             // `effect-tsgo tsrs --noEmit` writes nothing another package reads, so dependency order
@@ -551,20 +573,21 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
         ]
       : []),
     // From the repo root, the root vite.config.ts hands each file to its package's config.
-    ...(vitestTests.length > 0
+    ...(runVitest && vitestTests.length > 0
       ? [
           {
             ...command(`test (${vitestTests.length} files)`, [
               "test",
               "run",
               "--passWithNoTests",
+              ...shard,
               ...vitestTests,
             ]),
             serial: true,
           },
         ]
       : []),
-    ...(nodeTests.length > 0
+    ...(runOtherChecks && nodeTests.length > 0
       ? [
           command(`node --test (${nodeTests.length} files)`, [
             "exec",
@@ -574,7 +597,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
           ]),
         ]
       : []),
-    ...(compilerApps.length > 0
+    ...(runOtherChecks && compilerApps.length > 0
       ? [
           {
             ...command(`react compiler (${compilerFiles} files)`, [
@@ -643,6 +666,10 @@ export const checkChangedCommand = Command.make(
     typecheckAndTest: Flag.Boolean("typecheck-and-test").pipe(
       Flag.withDescription("Run affected package typechecks and related tests only."),
       Flag.withDefault(false),
+    ),
+    ciPart: Flag.String("ci-part").pipe(
+      Flag.withDescription("PR checks only: all, checks, or a Vitest shard INDEX/COUNT."),
+      Flag.withDefault("all"),
     ),
     concurrency: Flag.Int("concurrency").pipe(
       Flag.withDescription(
