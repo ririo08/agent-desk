@@ -14,7 +14,11 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck and related tests
+    name: PR checks (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["checks", "1/4", "2/4", "3/4", "4/4"]
     if: github.repository == 'ririo08/agent-desk'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -58,6 +62,7 @@ jobs:
       - name: Check the changed packages and tests
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_PART: ${{ matrix.part }}
         run: |
           if [[ -z "$BASE_SHA" ]]; then
             BASE_SHA=$(git rev-parse HEAD^)
@@ -65,4 +70,17 @@ jobs:
           # SQLite test fixtures perform many synchronous writes on large sync PRs.
           TMPDIR=$(mktemp -d /dev/shm/agent-desk-pr-tests.XXXXXX)
           export TMPDIR
-          vp run check:changed --typecheck-and-test "$BASE_SHA"
+          vp run check:changed --typecheck-and-test --ci-part "$CI_PART" "$BASE_SHA"
+
+  required:
+    # Keep the existing branch protection check name stable.
+    name: Typecheck and related tests
+    if: ${{ always() && github.repository == 'ririo08/agent-desk' }}
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to pass
+        env:
+          CHECK_RESULT: ${{ needs.check.result }}
+        run: test "$CHECK_RESULT" = success

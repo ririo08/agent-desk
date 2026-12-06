@@ -21,6 +21,7 @@ import {
   docReaderTests,
   gitLines,
   ignoredCheckInputs,
+  pullRequestCheckPart,
   runSteps,
   splitTests,
   type Step,
@@ -30,6 +31,31 @@ import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
 const GiB = 1024 ** 3;
 
 describe("check:changed", () => {
+  it("partitions PR tests without changing unsharded local checks", () => {
+    assert.deepStrictEqual(pullRequestCheckPart("all", false), {
+      runOtherChecks: true,
+      runVitest: true,
+      shard: [],
+    });
+    assert.deepStrictEqual(pullRequestCheckPart("checks", true), {
+      runOtherChecks: true,
+      runVitest: false,
+      shard: [],
+    });
+    for (const index of [1, 2, 3, 4]) {
+      const part = `${index}/4`;
+      assert.deepStrictEqual(pullRequestCheckPart(part, true), {
+        runOtherChecks: false,
+        runVitest: true,
+        shard: ["--shard", part],
+      });
+    }
+    for (const invalid of ["0/4", "1/0", "5/4", "1.0/4", "9007199254740992/9007199254740992"]) {
+      assert.isUndefined(pullRequestCheckPart(invalid, true));
+    }
+    assert.isUndefined(pullRequestCheckPart("1/4", false));
+  });
+
   it("bounds the default concurrency by the scarcer of cores and available memory", () => {
     assert.strictEqual(defaultConcurrency(32, 128 * GiB), 16);
     assert.strictEqual(defaultConcurrency(32, 20 * GiB), 3);
