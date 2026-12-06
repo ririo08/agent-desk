@@ -10,7 +10,12 @@ import { readRunSummary } from "./cached-tests.ts";
 
 describe("cachedTestTasks", () => {
   it("reuses individual results, invalidates filesystem inputs, and never caches failures", async () => {
-    const directory = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "cached-tests-"));
+    const tempDir = await NodeFSP.realpath(NodeOS.tmpdir());
+    // CI puts SQLite fixtures in /dev/shm, but Vite+'s file tracer ignores /dev.
+    // Keep this workspace on a traced filesystem so writes invalidate the cached result.
+    const fixtureParent =
+      process.platform === "linux" && tempDir.startsWith("/dev/") ? "/tmp" : tempDir;
+    const directory = await NodeFSP.mkdtemp(NodePath.join(fixtureParent, "cached-tests-"));
     const root = NodePath.resolve(import.meta.dirname, "../..");
     let runId = 0;
     const run = (files = ["a.test.ts", "b.test.ts"], uncached: Array<string> = []) =>

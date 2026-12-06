@@ -436,7 +436,9 @@ it("waits for a ready agent to start, and Start without an agent still finishes 
       "href",
       "https://github.com/ririo08/agent-desk/blob/main/docs/user/telemetry.md",
     );
-  expect(button("Import 2 projects and start").disabled).toBe(true);
+  // No agent exposes an import source, so discovery stays off and Start stays disabled.
+  await expect.element(screen.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  expect(state.scan).not.toHaveBeenCalled();
 
   await click("Start without an agent");
   await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());

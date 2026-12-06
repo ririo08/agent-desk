@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
+import * as Cause from "effect/Cause";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -15,8 +16,8 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { upCommand } from "./up.ts";
 
-// T3 Connect's flows run only in builds with its public config, and they call
-// the relay; this file swaps in the link and unlink steps.
+// Pretend hosted configuration is present, but keep the real Agent Desk policy.
+// The spies catch any attempt to link, unlink, or restart before it takes effect.
 const events = vi.hoisted((): Array<string> => []);
 // The CLI link marker, kept in memory instead of the secret store.
 const link = vi.hoisted(() => ({
@@ -60,13 +61,11 @@ vi.mock("./connect.ts", async (importOriginal) => {
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))(
   "t3 up with T3 Connect",
   (it) => {
-    it.effect.each([
-      { label: "no link", prior: null, events: ["link", "restart", "unlink", "restart"] },
-    ])("a failed restart after --connect undoes it, then restarts: $label before", (input) =>
+    it.effect("rejects --connect before changing the link or restarting the service", () =>
       Effect.gen(function* () {
         events.length = 0;
-        link.desired = input.prior !== null;
-        link.mode = input.prior ?? "managed";
+        link.desired = false;
+        link.mode = "managed";
         const fs = yield* FileSystem.FileSystem;
         const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-up-connect-test-" });
         yield* fs.writeFileString(`${baseDir}/service.env`, "T3CODE_LAN=false\n");
@@ -110,13 +109,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         );
 
         expect(exit._tag).toBe("Failure");
-        // Any unlink comes before the restart on the old settings.
-        expect(events).toEqual(input.events);
-        expect(link).toEqual(
-          input.prior === null
-            ? { desired: false, mode: "managed" }
-            : { desired: true, mode: input.prior },
-        );
+        if (exit._tag === "Failure") {
+          expect(Cause.pretty(exit.cause)).toContain(
+            "Agent Desk's policy does not allow T3 Connect",
+          );
+        }
+        expect(events).toEqual([]);
+        expect(link).toEqual({ desired: false, mode: "managed" });
         expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe("T3CODE_LAN=false\n");
       }),
     );
