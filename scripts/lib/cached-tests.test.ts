@@ -9,7 +9,7 @@ import * as NodeURL from "node:url";
 import { readRunSummary } from "./cached-tests.ts";
 
 describe("cachedTestTasks", () => {
-  it("reuses individual results, invalidates filesystem inputs, and never caches failures", async () => {
+  it("reuses individual results across unrelated directories, invalidates filesystem inputs, and never caches failures", async () => {
     const tempDir = await NodeFSP.realpath(NodeOS.tmpdir());
     // CI puts SQLite fixtures in /dev/shm, but Vite+'s file tracer ignores /dev.
     // Keep this workspace on a traced filesystem so writes invalidate the cached result.
@@ -59,7 +59,7 @@ describe("cachedTestTasks", () => {
       await NodeFSP.writeFile(NodePath.join(directory, "package.json"), '{"type":"module"}');
       await NodeFSP.writeFile(
         NodePath.join(directory, "vite.config.ts"),
-        `import {cachedTestTasks} from ${JSON.stringify(NodeURL.pathToFileURL(NodePath.join(root, "scripts/lib/cached-tests.ts")).href)}; export default {run:{tasks:cachedTestTasks(process.env.T3_CACHED_TESTS, import.meta.dirname)},test:{include:["*.test.ts"]}};`,
+        `import {cachedTestInclude, cachedTestTasks} from ${JSON.stringify(NodeURL.pathToFileURL(NodePath.join(root, "scripts/lib/cached-tests.ts")).href)}; export default {run:{tasks:cachedTestTasks(process.env.T3_CACHED_TESTS, import.meta.dirname)},test:{include:(await cachedTestInclude()) ?? ["**/*.test.ts"]}};`,
       );
       await NodeFSP.writeFile(
         NodePath.join(directory, "a.test.ts"),
@@ -70,7 +70,11 @@ describe("cachedTestTasks", () => {
         'import {test,expect} from "vite-plus/test"; test("independent",()=>expect(1).toBe(1));',
       );
       await NodeFSP.writeFile(NodePath.join(directory, "fixture.txt"), "hello");
+      await NodeFSP.mkdir(NodePath.join(directory, "other"));
       expect(await run()).toBe(0);
+      expect(await run()).toBe(0);
+      expect(await summary()).toBe(2);
+      await NodeFSP.writeFile(NodePath.join(directory, "other/unrelated.ts"), "export {};");
       expect(await run()).toBe(0);
       expect(await summary()).toBe(2);
       expect(await run(["b.test.ts"])).toBe(0);
