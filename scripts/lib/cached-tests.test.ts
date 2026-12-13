@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies native task caching in isolated subprocesses.
+// oxlint-disable effecttsgo/node-builtin-import -- verifies native task caching in isolated subprocesses.
 import { describe, expect, it } from "vite-plus/test";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
@@ -13,8 +13,7 @@ describe("cachedTestTasks", () => {
     const tempDir = await NodeFSP.realpath(NodeOS.tmpdir());
     // CI puts SQLite fixtures in /dev/shm, but Vite+'s file tracer ignores /dev.
     // Keep this workspace on a traced filesystem so writes invalidate the cached result.
-    const fixtureParent =
-      process.platform === "linux" && tempDir.startsWith("/dev/") ? "/tmp" : tempDir;
+    const fixtureParent = tempDir.startsWith("/dev/") ? "/tmp" : tempDir;
     const directory = await NodeFSP.mkdtemp(NodePath.join(fixtureParent, "cached-tests-"));
     const root = NodePath.resolve(import.meta.dirname, "../..");
     let runId = 0;

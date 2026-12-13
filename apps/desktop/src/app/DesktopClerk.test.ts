@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The pre-ready desktop runtime uses synchronous filesystem fixtures.
+// oxlint-disable effecttsgo/node-builtin-import -- The pre-ready desktop runtime uses synchronous filesystem fixtures.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -59,6 +59,7 @@ const layerDesktopClerk = (
     openExternal: () => Effect.succeed(true),
     openSystemSettings: () => Effect.succeed(false),
     copyText: () => Effect.void,
+    showItemInFolder: () => Effect.void,
   },
   listeners = new Map<string, (...args: unknown[]) => void>(),
 ) => {

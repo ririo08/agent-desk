@@ -1,195 +1,397 @@
 {
-  "b5e1b22f63474997": "Agent Desk failed to start",
-  "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
-  "0d4569fb5cff90e0": "Buscando una versión más reciente…",
-  "be924a534cb8ecc5": [
-    "La versión ",
-    ["version"],
-    " está disponible. Puede incluir una corrección."
-  ],
-  "72dea87608e4858d": ["Actualizar a ", ["version"]],
-  "81683c5208ccd67f": [
-    "Downloading ",
-    ["version"],
-    ". Agent Desk restarts when the download is done."
-  ],
-  "7f86f99c868f22a0": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). Agent Desk restarts when the download is done."
-  ],
-  "bf2b26aeee1552f1": [
-    "La versión ",
-    ["version"],
-    " se inició correctamente en este ordenador. Descárgala e instálala para volver a ella."
-  ],
-  "518893f91e445430": ["Descargar ", ["version"]],
-  "60372d4553a730fd": "Consigue otra versión en la página de versiones.",
-  "c53bda742e62e95f": "Abrir versiones",
-  "6235341e47f9fb90": "Your organization's managed policy stopped Agent Desk from starting. Send the details below to your IT administrator.",
-  "754fcdfaf900cdc8": "Agent Desk could not start",
-  "2a1bb6d6e945a5e9": "Copiar detalles",
-  "36376190a4b2e0fa": "Salir",
-  "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
-  "8516906116c79ccb": [
-    "Version ",
-    ["version"],
-    ". Agent Desk tries again in the background. Logs: ",
-    ["logDir"]
-  ],
-  "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
-  "0685f8c5b40cefcb": "Agent Desk will use the Windows backend for this launch and retry WSL the next time the app starts.",
-  "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
+  "024cc23f99870bbd": "Es posible que los cambios que hiciste no se guarden.",
+  "02adc8412a6aa3bf": "Acercar",
   "04144df11c0a2a80": "Falling back to the Windows backend so Agent Desk can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "c63116b450419af7": "Another Agent Desk server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server. For the background service, run `t3 service uninstall` using the Agent Desk CLI and pass this data directory as `--base-dir`. Then reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "afdfe6794234e5a6": [
-    "The Agent Desk background service is using this T3 home (PID ",
-    ["pid"],
-    ", port ",
-    ["port"],
-    ", version ",
-    ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server."
+  "063d52948fe3de2b": "Seleccionar todo",
+  "0685f8c5b40cefcb": "Agent Desk will use the Windows backend for this launch and retry WSL the next time the app starts.",
+  "08b5d738539b7463": [
+    "No se pudo confiar en el certificado de ",
+    [
+      "host"
+    ]
   ],
+  "0ab7f3c4b5dc0f32": "Restaurar interfaz incluida",
   "0b166dce7dd87e66": [
     "The Agent Desk background service is using this T3 home (PID ",
-    ["pid"],
+    [
+      "pid"
+    ],
     ", port ",
-    ["port"],
+    [
+      "port"
+    ],
     "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "0b59c01867047580": "Pegar",
+  "0b5b18ce5695dd0c": "Ha cambiado la identidad del servidor de la interfaz",
+  "0ba0dfc92fae4ea6": "Arrastra T3 Code a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
+  "0d4569fb5cff90e0": "Buscando una versión más reciente…",
+  "0d91c5bf1f88e860": "Archivo",
+  "11fe0a3c9a8ba2ae": [
+    "Agent Desk ",
+    [
+      "version"
+    ],
+    " is already downloading."
+  ],
+  "1314a9133a4e95ce": "Iniciar lectura",
+  "140ffd6ed99b4be6": "A new version of Agent Desk is already downloading.",
+  "15966797423d9820": "¿Confías en este servidor de interfaz?",
+  "1c99bdb4ea717497": [
+    [
+      "host"
+    ],
+    " tiene un certificado que no es de confianza"
+  ],
+  "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
+  "1f5f812f6dfbddce": "Se produjo un error desconocido. Vuelve a intentarlo más tarde.",
+  "212f81a832f97856": "Traer todo al frente",
+  "21da1557b49dac2b": "Permanecer",
+  "21f3082feec7a4a3": "Actualizaciones no disponibles",
+  "2460235e5d97a094": "Interfaz guardada no disponible",
+  "248cca9d2ff58753": "Frontend personalizado no disponible",
+  "2605288cfd106cc8": [
+    "Vista previa · ",
+    [
+      "title"
+    ]
+  ],
+  "27887a295c8c4ffa": "Mostrar u ocultar las herramientas de desarrollo",
+  "2a1bb6d6e945a5e9": "Copiar detalles",
+  "2a756fa33474e953": "Reiniciar",
+  "2d865f0f73e3358d": "Eliminar",
+  "2ec86a9d48c11d97": "A new version of Agent Desk is available.",
+  "2fc9e196cf9b50a6": "Cerrar ventana",
+  "2fcf62b16083c240": "No se pudo guardar la preferencia de interfaz",
+  "32c40f62a0fc804f": [
+    "You're running Agent Desk ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "36376190a4b2e0fa": "Salir",
+  "3743764672522847": "Agent Desk will restart to install it. Any running tasks will be interrupted.",
+  "399c67c8d01fcfa7": "Cerrar el asistente de permisos",
+  "3b81d07d6c446645": [
+    "Salir de ",
+    [
+      "appName"
+    ]
   ],
   "3bef9ea181e74761": [
     "Another Agent Desk server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    ["pid"],
+    [
+      "pid"
+    ],
     ", port ",
-    ["port"],
+    [
+      "port"
+    ],
     ", version ",
-    ["version"],
+    [
+      "version"
+    ],
     "). If a Agent Desk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
+  "3d4f5cfdfbc1ee83": "Cerrar las herramientas de desarrollo",
+  "3dc72d36f773ee32": "Salir",
+  "3f9808d216329e7f": "Tamaño real",
+  "401d077e95c45668": "¡Estás al día!",
+  "4188ef53a7b02ef1": "Imágenes",
+  "4590a513415c6cef": "Ver",
+  "45e4a6de6b15817b": "Sin sugerencias",
+  "461d2709ee66419a": [
+    "Acerca de ",
+    [
+      "appName"
+    ]
+  ],
+  "48b3cd9af32266c7": "Voz",
+  "49b4ebc300370ec1": "A new version of Agent Desk is ready to install.",
+  "4a406815f8830c75": "Compara esta huella con la que aparece en el terminal del servidor. Continúa solo si coinciden y confías en la red.",
+  "4a68edd86ac8138e": "Servicios",
+  "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
+  "50f30c68d9047924": [
+    [
+      "origin"
+    ],
+    " quiere conocer tu ubicación"
+  ],
+  "518893f91e445430": [
+    "Descargar ",
+    [
+      "version"
+    ]
+  ],
+  "51ccdb6b5874cf8b": "Agent Desk could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+  "534feb3050ddeb82": "Este certificado ha caducado o aún no es válido.",
+  "54aa046892677e0e": "Reintentar",
+  "5b9857a9cd0e7a6f": "Términos de servicio",
+  "5cba23e34a00dd4f": "Alejar",
+  "5fc83e63e028cfed": "Vista previa del navegador",
+  "60372d4553a730fd": "Consigue otra versión en la página de versiones.",
+  "6235341e47f9fb90": "Your organization's managed policy stopped Agent Desk from starting. Send the details below to your IT administrator.",
+  "64e0499bb84f2dbc": "Introduce la URL raíz de un servidor de desarrollo de T3 Code activo en este dispositivo, en tu LAN o en tu tailnet.",
+  "65b878f79a7dbd5a": "Restaurar interfaz predeterminada",
+  "65f3b974446a77d7": "Copiar enlace",
+  "66f4021184b218f3": "↑ Arrastra T3 Code a la lista de arriba",
+  "683ee862a8f20cb3": "Mostrar todo",
+  "68efd8afc5acda41": "Permitir",
+  "699e785bd8e7ccee": "Copiar dirección de correo",
+  "6b1b0f96f8c91702": "Descargando actualización",
+  "6b66a40eb1b6de36": "Cortar",
+  "716c7a6c7bba40ad": "Descargar",
+  "72dea87608e4858d": [
+    "Actualizar a ",
+    [
+      "version"
+    ]
+  ],
+  "744985ab3a0d1e4e": "Cancelar",
+  "754fcdfaf900cdc8": "Agent Desk could not start",
+  "77e5b4caff8b68af": "Edición",
+  "7899be6b2ab267c9": "Buscar actualizaciones...",
+  "7b82ecc522028dbb": "Copiar imagen",
+  "7f86f99c868f22a0": [
+    "Downloading ",
+    [
+      "version"
+    ],
+    " (",
+    [
+      "percent"
+    ],
+    "%). Agent Desk restarts when the download is done."
+  ],
+  "7fbe6d61df6b59b8": [
+    "¿Abrir este enlace ",
+    [
+      "protocol"
+    ],
+    "?"
+  ],
+  "81683c5208ccd67f": [
+    "Downloading ",
+    [
+      "version"
+    ],
+    ". Agent Desk restarts when the download is done."
+  ],
+  "8186594f19285dea": "URL del servidor de desarrollo o carpeta de compilación",
+  "823f1de841139edb": "Usa solo código de confianza.",
   "82d8f6f0eb160718": [
     "Another Agent Desk server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
-    ["pid"],
+    [
+      "pid"
+    ],
     ", port ",
-    ["port"],
+    [
+      "port"
+    ],
     "). If a Agent Desk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "90ccaf218f2b1927": "Configurar Grabación de pantalla",
-  "bec9cd92b8557fb9": "Configurar Accesibilidad",
-  "b4083a48aa3b4572": "Configurar Acceso total al disco",
-  "399c67c8d01fcfa7": "Cerrar el asistente de permisos",
-  "66f4021184b218f3": "↑ Arrastra T3 Code a la lista de arriba",
-  "0ba0dfc92fae4ea6": "Arrastra T3 Code a Ajustes del Sistema o haz clic para mostrarlo en el Finder",
+  "84da4a267b180590": "Compila la app web en esta carpeta. La ventana se recarga cuando aparece index.html.",
+  "8516906116c79ccb": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". Agent Desk tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
+  ],
+  "87111169e6f002e4": "Ajustes...",
+  "875c75f97723efa8": "Pegar como texto",
   "8930286b4c6e67d8": "Ninguna autoridad de confianza emitió este certificado.",
-  "fafa28a9a0c86ad8": "Este certificado no es para esta dirección.",
-  "534feb3050ddeb82": "Este certificado ha caducado o aún no es válido.",
-  "b5c3a0e2519a5be0": [["origin"], " quiere usar tu cámara y tu micrófono"],
-  "b1ae3d5ae4066f18": [["origin"], " quiere usar tu micrófono"],
-  "fae6dfa023d0a4a4": [["origin"], " quiere usar tu cámara"],
-  "9eaff38a8ecc25d3": "macOS blocked Agent Desk from using your camera and microphone",
-  "f8e533fbe3484435": "macOS blocked Agent Desk from using your microphone",
-  "faa051a7c857f85e": "macOS blocked Agent Desk from using your camera",
-  "c345d00924a92be1": "Abrir",
-  "744985ab3a0d1e4e": "Cancelar",
-  "7fbe6d61df6b59b8": ["¿Abrir este enlace ", ["protocol"], "?"],
-  "e2bde7802b0fb8b2": ["Una página del navegador quiere abrir otra aplicación:\n\n", ["url"]],
-  "c4e4ae0b8fe1b147": "Confiar y recordar",
-  "1c99bdb4ea717497": [["host"], " tiene un certificado que no es de confianza"],
-  "cf80c5ce72c27154": ["Emitido para: ", ["name"]],
-  "b6276c40af82225c": ["Emitido por: ", ["name"]],
-  "d6aea91e5a2a33c0": ["Válido: ", ["start"], " – ", ["end"]],
-  "b6885e2f5a4dda1a": ["Huella digital: ", ["fingerprint"]],
-  "adb80c5e0028772a": "Confía en él solo si sabes que este certificado pertenece al sitio. Al borrar las cookies de este perfil del navegador se olvida.",
-  "08b5d738539b7463": ["No se pudo confiar en el certificado de ", ["host"]],
-  "51ccdb6b5874cf8b": "Agent Desk could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
-  "68efd8afc5acda41": "Permitir",
-  "b99b41c2bbd45a69": "Bloquear",
-  "50f30c68d9047924": [["origin"], " quiere conocer tu ubicación"],
-  "d2531b5fc19c58b3": [["origin"], " quiere ver el texto y las imágenes copiados al portapapeles"],
-  "e65bbe9fcd576a10": "Aceptar",
-  "f7f3329bc95ad5c8": "Allow Agent Desk in System Settings › Privacy & Security, then restart Agent Desk.",
-  "2605288cfd106cc8": ["Vista previa · ", ["title"]],
-  "5fc83e63e028cfed": "Vista previa del navegador",
-  "9a977b37cce7d9ea": "Llave de acceso sin nombre",
+  "8a377dbaf8e3aa33": "Minimizar",
+  "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
+  "8b7c108f4c450ea9": "Rehacer",
   "8cfcc2b2943aae3e": "Elige una llave de acceso",
+  "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
+  "90ccaf218f2b1927": "Configurar Grabación de pantalla",
+  "913be9aaf7c9ef7c": "Úsala bajo tu responsabilidad. La responsabilidad de T3 Tools es limitada.",
+  "91e43e48467582a4": "¿Salir de esta página?",
   "936b24e87270b744": "Nightly",
-  "e0b83984bb26f730": "Estable",
-  "401d077e95c45668": "¡Estás al día!",
-  "df5769a09a94d460": ["Agent Desk ", ["version"], " is currently the newest version available."],
+  "9729883c44cfa502": "Ventana",
+  "986a47a9a75b3176": "Usar el frontend incluido",
+  "9a977b37cce7d9ea": "Llave de acceso sin nombre",
+  "9eaff38a8ecc25d3": "macOS blocked Agent Desk from using your camera and microphone",
+  "a2177e063575e325": "T3 Code cargará esta interfaz al iniciarse. Puedes volver a la anterior desde Ver.",
+  "a99041bf11de0677": "Configuración de escritorio",
+  "adb80c5e0028772a": "Confía en él solo si sabes que este certificado pertenece al sitio. Al borrar las cookies de este perfil del navegador se olvida.",
+  "afdfe6794234e5a6": [
+    "The Agent Desk background service is using this T3 home (PID ",
+    [
+      "pid"
+    ],
+    ", port ",
+    [
+      "port"
+    ],
+    ", version ",
+    [
+      "version"
+    ],
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "b1ae3d5ae4066f18": [
+    [
+      "origin"
+    ],
+    " quiere usar tu micrófono"
+  ],
+  "b4083a48aa3b4572": "Configurar Acceso total al disco",
+  "b5c3a0e2519a5be0": [
+    [
+      "origin"
+    ],
+    " quiere usar tu cámara y tu micrófono"
+  ],
+  "b5e1b22f63474997": "Agent Desk failed to start",
+  "b6276c40af82225c": [
+    "Emitido por: ",
+    [
+      "name"
+    ]
+  ],
+  "b6885e2f5a4dda1a": [
+    "Huella digital: ",
+    [
+      "fingerprint"
+    ]
+  ],
+  "b6cdad5a66a21f36": "Ayuda",
+  "b98a6454af6f04d4": "Con HTTP sin cifrar, otras personas pueden ver tu código y el tráfico de recarga en caliente. Usa HTTPS o Tailscale en redes compartidas.",
+  "b99b41c2bbd45a69": "Bloquear",
   "bc180ba81f137d59": "Actualización disponible",
-  "2ec86a9d48c11d97": "A new version of Agent Desk is available.",
-  "fd16a5de5ef36f04": ["Agent Desk ", ["version"], " is available."],
-  "32c40f62a0fc804f": ["You're running Agent Desk ", ["version"], "."],
-  "716c7a6c7bba40ad": "Descargar",
-  "e821adbeb7085e2f": "Más tarde",
-  "6b1b0f96f8c91702": "Descargando actualización",
-  "140ffd6ed99b4be6": "A new version of Agent Desk is already downloading.",
-  "11fe0a3c9a8ba2ae": ["Agent Desk ", ["version"], " is already downloading."],
-  "e53efea34895f488": "Actualización lista",
-  "49b4ebc300370ec1": "A new version of Agent Desk is ready to install.",
-  "f8ceac7c0c1be7a4": ["Agent Desk ", ["version"], " is ready to install."],
-  "3743764672522847": "Agent Desk will restart to install it. Any running tasks will be interrupted.",
-  "2a756fa33474e953": "Reiniciar",
-  "ff98238d55935e08": "Error al buscar actualizaciones",
-  "fd5639b545281ae6": "No se pudo buscar actualizaciones.",
+  "bcc8af7701664bbc": "Esta interfaz y sus futuras modificaciones pueden acceder a tus entornos conectados y ejecutar comandos con tus permisos.",
+  "be924a534cb8ecc5": [
+    "La versión ",
+    [
+      "version"
+    ],
+    " está disponible. Puede incluir una corrección."
+  ],
+  "be9c862bf6362cf6": "Introduce la ruta completa de una carpeta de compilación que contenga index.html.",
+  "bec9cd92b8557fb9": "Configurar Accesibilidad",
+  "bf2b26aeee1552f1": [
+    "La versión ",
+    [
+      "version"
+    ],
+    " se inició correctamente en este ordenador. Descárgala e instálala para volver a ella."
+  ],
+  "bfea98a52f6d0ffa": "Detener lectura",
+  "c345d00924a92be1": "Abrir",
+  "c4e4ae0b8fe1b147": "Confiar y recordar",
+  "c53bda742e62e95f": "Abrir versiones",
+  "c63116b450419af7": "Another Agent Desk server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server. For the background service, run `t3 service uninstall` using the Agent Desk CLI and pass this data directory as `--base-dir`. Then reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "cb27bf7770f47446": "Confiar y usar",
+  "cb7c384358c99ef5": "Deshacer",
+  "cc423ba542c74378": "Recargar",
+  "cf80c5ce72c27154": [
+    "Emitido para: ",
+    [
+      "name"
+    ]
+  ],
+  "cfbdf75fdb0c8102": "Interfaz personalizada",
+  "d0e24bc088b596e9": "Explorar…",
+  "d2531b5fc19c58b3": [
+    [
+      "origin"
+    ],
+    " quiere ver el texto y las imágenes copiados al portapapeles"
+  ],
+  "d6aea91e5a2a33c0": [
+    "Válido: ",
+    [
+      "start"
+    ],
+    " – ",
+    [
+      "end"
+    ]
+  ],
+  "da5fddb339325f89": "Guía de interfaces personalizadas",
+  "dd0d11e600a7b1c0": "Usar interfaz personalizada…",
+  "df5769a09a94d460": [
+    "Agent Desk ",
+    [
+      "version"
+    ],
+    " is currently the newest version available."
+  ],
+  "e0475c1e40e72822": "Salir",
+  "e0b83984bb26f730": "Estable",
+  "e2bde7802b0fb8b2": [
+    "Una página del navegador quiere abrir otra aplicación:\n\n",
+    [
+      "url"
+    ]
+  ],
   "e370358afa225f8f": [
     "Esta compilación ",
-    ["build"],
+    [
+      "build"
+    ],
     " no puede actualizarse por sí sola desde el canal ",
-    ["saved"],
+    [
+      "saved"
+    ],
     ". Vuelve a poner el canal de actualizaciones en ",
-    ["build"],
+    [
+      "build"
+    ],
     " o usa Revisar junto a Canal de actualizaciones para reintentar el cambio a ",
-    ["saved"],
+    [
+      "saved"
+    ],
     "."
   ],
-  "1f5f812f6dfbddce": "Se produjo un error desconocido. Vuelve a intentarlo más tarde.",
-  "21f3082feec7a4a3": "Actualizaciones no disponibles",
-  "f50c240922fc42a6": "Las actualizaciones automáticas no están disponibles ahora mismo.",
-  "461d2709ee66419a": ["Acerca de ", ["appName"]],
-  "7899be6b2ab267c9": "Buscar actualizaciones...",
-  "87111169e6f002e4": "Ajustes...",
-  "4a68edd86ac8138e": "Servicios",
-  "ea5807311cde5ccb": ["Ocultar ", ["appName"]],
-  "ed6261c81e85b1be": "Ocultar otros",
-  "683ee862a8f20cb3": "Mostrar todo",
-  "3b81d07d6c446645": ["Salir de ", ["appName"]],
-  "0d91c5bf1f88e860": "Archivo",
-  "3d4f5cfdfbc1ee83": "Cerrar las herramientas de desarrollo",
-  "2fc9e196cf9b50a6": "Cerrar ventana",
-  "e0475c1e40e72822": "Salir",
-  "f0a4283faf8a9b3e": "Salir",
-  "77e5b4caff8b68af": "Edición",
-  "cb7c384358c99ef5": "Deshacer",
-  "8b7c108f4c450ea9": "Rehacer",
-  "6b66a40eb1b6de36": "Cortar",
-  "f1c4123bdda8f587": "Copiar",
-  "0b59c01867047580": "Pegar",
-  "875c75f97723efa8": "Pegar como texto",
-  "2d865f0f73e3358d": "Eliminar",
-  "063d52948fe3de2b": "Seleccionar todo",
-  "48b3cd9af32266c7": "Voz",
-  "1314a9133a4e95ce": "Iniciar lectura",
-  "bfea98a52f6d0ffa": "Detener lectura",
-  "4590a513415c6cef": "Ver",
-  "cc423ba542c74378": "Recargar",
-  "f3ff0e3448460f67": "Forzar recarga",
-  "27887a295c8c4ffa": "Mostrar u ocultar las herramientas de desarrollo",
-  "3f9808d216329e7f": "Tamaño real",
-  "02adc8412a6aa3bf": "Acercar",
-  "5cba23e34a00dd4f": "Alejar",
-  "f2a4757041c347dd": "Activar/desactivar pantalla completa",
-  "9729883c44cfa502": "Ventana",
-  "8a377dbaf8e3aa33": "Minimizar",
+  "e53efea34895f488": "Actualización lista",
+  "e65bbe9fcd576a10": "Aceptar",
   "e70c04e71faf3b55": "Zoom",
-  "212f81a832f97856": "Traer todo al frente",
-  "b6cdad5a66a21f36": "Ayuda",
-  "45e4a6de6b15817b": "Sin sugerencias",
-  "65f3b974446a77d7": "Copiar enlace",
-  "699e785bd8e7ccee": "Copiar dirección de correo",
-  "7b82ecc522028dbb": "Copiar imagen",
-  "a99041bf11de0677": "Configuración de escritorio",
-  "4188ef53a7b02ef1": "Imágenes"
+  "e821adbeb7085e2f": "Más tarde",
+  "ea5807311cde5ccb": [
+    "Ocultar ",
+    [
+      "appName"
+    ]
+  ],
+  "eb7a98801da6a8d7": "Este directorio de T3 no está disponible",
+  "ed6261c81e85b1be": "Ocultar otros",
+  "f0a4283faf8a9b3e": "Salir",
+  "f1c4123bdda8f587": "Copiar",
+  "f2a4757041c347dd": "Activar/desactivar pantalla completa",
+  "f3ff0e3448460f67": "Forzar recarga",
+  "f50c240922fc42a6": "Las actualizaciones automáticas no están disponibles ahora mismo.",
+  "f7f3329bc95ad5c8": "Allow Agent Desk in System Settings › Privacy & Security, then restart Agent Desk.",
+  "f8ceac7c0c1be7a4": [
+    "Agent Desk ",
+    [
+      "version"
+    ],
+    " is ready to install."
+  ],
+  "f8e533fbe3484435": "macOS blocked Agent Desk from using your microphone",
+  "faa051a7c857f85e": "macOS blocked Agent Desk from using your camera",
+  "fae6dfa023d0a4a4": [
+    [
+      "origin"
+    ],
+    " quiere usar tu cámara"
+  ],
+  "fafa28a9a0c86ad8": "Este certificado no es para esta dirección.",
+  "fd16a5de5ef36f04": [
+    "Agent Desk ",
+    [
+      "version"
+    ],
+    " is available."
+  ],
+  "fd5639b545281ae6": "No se pudo buscar actualizaciones.",
+  "ff98238d55935e08": "Error al buscar actualizaciones"
 }
