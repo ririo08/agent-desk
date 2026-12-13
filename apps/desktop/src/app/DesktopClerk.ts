@@ -30,6 +30,8 @@ export class DesktopClerk extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopClerk") {}
 
+const DEV_SUPERVISED_LAUNCH_FLAG = "--t3code-dev-supervised";
+
 /** @public */
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
@@ -113,6 +115,7 @@ export const make = Effect.gen(function* () {
         void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
       });
       handleSecondInstance = (argv) => {
+        if (argv?.includes(DEV_SUPERVISED_LAUNCH_FLAG)) return;
         if (argv?.some((value) => resumeProviderAuth(value) || openAppLink(value))) return;
         void runPromise(
           Effect.gen(function* () {
