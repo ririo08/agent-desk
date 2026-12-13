@@ -45,7 +45,7 @@ describe("MediaVideoPlayer", () => {
       await vi.waitFor(() => {
         expect(aborted).toHaveBeenCalledOnce();
         expect(video.getAttribute("src")).toBeNull();
-        expect(video.currentSrc).toBe("");
+        expect(video.isConnected).toBe(false);
       });
     } finally {
       session.off("Fetch.requestPaused", paused);
