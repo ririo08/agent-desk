@@ -817,30 +817,6 @@ export const checkChangedCommand = Command.make(
       Flag.withDescription("PR checks only: all, checks, or a Vitest shard INDEX/COUNT."),
       Flag.withDefault("all"),
     ),
-    concurrency: Flag.Int("concurrency").pipe(
-      Flag.withDescription(
-        "Budget of parallel steps and typecheck workers; also CHECK_CHANGED_CONCURRENCY. Defaults to one per two cores and per 6 GiB of available memory.",
-      ),
-      Flag.optional,
-    ),
-    timeout: Flag.Int("timeout").pipe(
-      Flag.withDescription(
-        "Seconds before a step is killed; also CHECK_CHANGED_TIMEOUT. Defaults to 900.",
-      ),
-      Flag.optional,
-    ),
-    compact: Flag.Boolean("compact").pipe(
-      Flag.withDescription(
-        "Print step output only for failing or timed-out steps, plus the summary and cache status.",
-      ),
-      Flag.withDefault(false),
-    ),
-    format: Flag.Boolean("format").pipe(
-      Flag.withDescription(
-        "Format changed files before running checks (opt-in; default is read-only).",
-      ),
-      Flag.withDefault(false),
-    ),
     format: Flag.Boolean("format").pipe(
       Flag.withDescription(
         "Format changed files before running checks (opt-in; default is read-only).",

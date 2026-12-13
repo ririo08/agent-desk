@@ -25,11 +25,8 @@ async function loadMetadata(screen: Screen) {
 describe("MediaVideoPlayer", () => {
   it("cancels the metadata request when the player closes", async () => {
     const session = cdp();
-    const paused = vi.fn<(event: { networkId?: string }) => void>();
-    const failed = vi.fn();
+    const paused = vi.fn();
     session.on("Fetch.requestPaused", paused);
-    session.on("Network.loadingFailed", failed);
-    await session.send("Network.enable");
     try {
       await session.send("Fetch.enable", { patterns: [{ urlPattern: "*/pending-video.mp4" }] });
       await using screen = await render(
@@ -38,18 +35,21 @@ describe("MediaVideoPlayer", () => {
         </StrictMode>,
       );
       await vi.waitFor(() => expect(paused).toHaveBeenCalledTimes(1));
-      const requestId = paused.mock.calls[0]![0].networkId;
-      expect(requestId).toBeDefined();
       await expectVideoSrc(screen, "/pending-video.mp4");
+      const video = screen.getByLabelText("clip").element() as HTMLVideoElement;
+      // A request stopped by Fetch interception can lack Network.loadingFailed.
+      // Observe the media element's abort event while the metadata request is still pending.
+      const aborted = vi.fn();
+      video.addEventListener("abort", aborted, { once: true });
       await screen.unmount();
-      await vi.waitFor(() =>
-        expect(failed).toHaveBeenCalledWith(expect.objectContaining({ requestId, canceled: true })),
-      );
+      await vi.waitFor(() => {
+        expect(aborted).toHaveBeenCalledOnce();
+        expect(video.getAttribute("src")).toBeNull();
+        expect(video.currentSrc).toBe("");
+      });
     } finally {
       session.off("Fetch.requestPaused", paused);
-      session.off("Network.loadingFailed", failed);
       await session.send("Fetch.disable");
-      await session.send("Network.disable");
     }
   });
 

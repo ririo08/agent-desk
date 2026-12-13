@@ -571,7 +571,7 @@ const make = Effect.gen(function* () {
 export const layer = Layer.effect(ConnectReachability, make);
 
 export const layerDisabled = Layer.succeed(ConnectReachability, {
-  latest: () => Effect.succeedNone,
+  latest: Effect.fn("ConnectReachability.latest")(() => Effect.succeedNone),
   check: DateTime.now.pipe(
     Effect.map((now): EnvironmentConnectReachability => ({
       status: "unreachable",

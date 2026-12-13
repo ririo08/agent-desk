@@ -5,6 +5,8 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Effect from "effect/Effect";
 
 import { readRunSummary } from "./cached-tests.ts";
 
@@ -14,7 +16,9 @@ describe("cachedTestTasks", () => {
     // CI puts SQLite fixtures in /dev/shm, but Vite+'s file tracer ignores /dev.
     // Keep this workspace on a traced filesystem so writes invalidate the cached result.
     const fixtureParent =
-      process.platform === "linux" && tempDir.startsWith("/dev/") ? "/tmp" : tempDir;
+      Effect.runSync(HostProcess.Platform) === "linux" && tempDir.startsWith("/dev/")
+        ? "/tmp"
+        : tempDir;
     const directory = await NodeFSP.mkdtemp(NodePath.join(fixtureParent, "cached-tests-"));
     const root = NodePath.resolve(import.meta.dirname, "../..");
     let runId = 0;
