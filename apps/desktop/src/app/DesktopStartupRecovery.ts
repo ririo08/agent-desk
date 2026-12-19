@@ -225,6 +225,9 @@ export const listen: Effect.Effect<
         }
         return;
       }
+      case "releases":
+        yield* electronShell.openExternal(RELEASES_URL);
+        return;
       case "copy": {
         const failure = yield* Ref.get(failureRef);
         if (Option.isNone(failure)) return;
