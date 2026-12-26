@@ -1,11 +1,7 @@
 import * as MacPermissions from "../permissions/MacPermissions.ts";
 import { assert, it } from "@effect/vitest";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  DesktopPendingSnapShot,
-  type ClientSettings,
-  type DesktopSnapShotEvent,
-} from "@t3tools/contracts";
+import { DesktopPendingSnapShot, type DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -242,6 +238,7 @@ vi.mock("node:child_process", () => ({
     };
     spawnedPollers.push(record);
     const child = {
+      stdin: { on: vi.fn(), end: vi.fn() },
       stderr: {
         on: (_event: "data", listener: (chunk: Buffer) => void) => {
           stderrListeners.push(listener);
@@ -488,7 +485,7 @@ const layerTest = (
           DesktopEnvironment.DesktopEnvironment,
           DesktopEnvironment.DesktopEnvironment.of({
             platform,
-            displayName: "T3 Code (Dev)",
+            displayName: "Agent Desk (Dev)",
             stateDir: "/state",
             linuxDesktopEntryName: "com.t3tools.T3Code.desktop",
             appRoot: "/repo",
@@ -597,10 +594,10 @@ function concurrentCaptureFixture(platform: NodeJS.Platform, animations: boolean
     const capture = await takeSnapshot();
     return { width: bounds.width, height: bounds.height, png: capture.png };
   });
-  macCaptureMock.mockReset().mockImplementation(async (_active: unknown, imagePath: string) => {
+  macCaptureMock.mockReset().mockImplementation(async (active: unknown, imagePath: string) => {
     const capture = await takeSnapshot();
     images.set(imagePath, capture.png);
-    return { source: { name: capture.title }, png: capture.png };
+    return { active, source: { name: capture.title }, png: capture.png };
   });
   linuxCaptureMock.mockReset().mockImplementation(async () => {
     const capture = await takeSnapshot();
@@ -1513,13 +1510,18 @@ it.effect.each([false])(
       platform: "macos",
       id: 42,
       title: "Setup",
-      owner: { name: "T3 Code", processId: 123, path: "/Applications/T3 Code.app" },
+      owner: { name: "Agent Desk", processId: 123, path: "/Applications/Agent Desk.app" },
       bounds: { x: 0, y: 0, width: 800, height: 600 },
     };
     activeWindowMock.mockReset().mockResolvedValue(active);
     macCaptureMock.mockReset();
     if (fails) macCaptureMock.mockRejectedValue(new Error("Capture denied"));
-    else macCaptureMock.mockResolvedValue({ source: { name: "Setup" }, png: Buffer.from("png") });
+    else
+      macCaptureMock.mockResolvedValue({
+        active,
+        source: { name: "Setup" },
+        png: Buffer.from("png"),
+      });
     accessibilityProcessReadMock.mockClear();
     const cleanup = vi.fn();
     return Effect.scoped(
@@ -1530,7 +1532,7 @@ it.effect.each([false])(
           assert.equal(error.reason, "setup-failed");
           assert.equal(
             error.message,
-            'Could not capture a test snapshot. Capturing the window failed. macOS grants Screen Recording and Accessibility to each app separately. In System Settings, open Privacy & Security and check that "T3 Code (Dev)" is allowed for both.',
+            'Could not capture a test snapshot. Capturing the window failed. macOS grants Screen Recording and Accessibility to each app separately. In System Settings, open Privacy & Security and check that "Agent Desk (Dev)" is allowed for both.',
           );
         } else yield* service.setup("test-mac-capture");
         assert.equal(macCaptureMock.mock.calls.length, 1);

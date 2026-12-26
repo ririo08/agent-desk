@@ -1,13 +1,13 @@
 import {
   AuthAccessTokenType,
-  type AuthClientPresentationMetadata,
   AuthEnvironmentBootstrapTokenType,
   AuthTokenExchangeGrantType,
-  type ClientConnectionMethod,
+  type AuthClientPresentationMetadata,
   type AuthEnvironmentScope,
   type AuthWebSocketTicketResult,
   type AuthWebSocketTicketUse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { ClientConnectionMethod } from "@t3tools/contracts/baseSchemas";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Effect from "effect/Effect";
 import * as Redacted from "effect/Redacted";
@@ -40,6 +40,7 @@ const clientMetadataTokenExchangeFields = (
   };
 };
 
+/** Only analytics uses these fields. A remote host can have a different telemetry level. */
 export const appendClientConnectionParams = (
   url: URL,
   clientMetadata: AuthClientPresentationMetadata | undefined,
@@ -85,6 +86,25 @@ export const appendClientConnectionParams = (
   url.searchParams.delete("clientOwner");
   url.searchParams.delete("clientDevice");
 };
+
+export const appendClientAnalyticsParams = Effect.fnUntraced(function* (
+  url: URL,
+  clientMetadata: AuthClientPresentationMetadata | undefined,
+  connectionMethod?: ClientConnectionMethod,
+) {
+  yield* Effect.sync(() => {
+    appendClientConnectionParams(url, clientMetadata, connectionMethod);
+    url.searchParams.delete("clientLabs");
+  });
+});
+
+export const currentClientAnalyticsParams = Effect.fnUntraced(function* (socketUrl: string) {
+  return yield* Effect.sync(() => {
+    const url = new URL(socketUrl);
+    for (const name of ["clientOwner", "clientDevice", "clientLabs"]) url.searchParams.delete(name);
+    return url.toString();
+  });
+});
 
 export const exchangeRemoteDpopAccessToken = Effect.fn(
   "clientRuntime.authorization.exchangeRemoteDpopAccessToken",
@@ -245,7 +265,7 @@ export const issueRemoteDpopWebSocketTicket = Effect.fn(
   );
 });
 
-function rpcSocketUrl(wsBaseUrl: string): URL {
+export function rpcSocketUrl(wsBaseUrl: string): URL {
   const url = new URL(wsBaseUrl);
   if (url.pathname === "" || url.pathname === "/") {
     url.pathname = "/ws";
@@ -255,20 +275,18 @@ function rpcSocketUrl(wsBaseUrl: string): URL {
 
 export const resolveDirectBearerWebSocketConnection = Effect.fn(
   "clientRuntime.authorization.resolveDirectBearerWebSocketConnection",
-)((input: {
+)(function* (input: {
   readonly wsBaseUrl: string;
   readonly bearerToken: string;
   readonly clientMetadata?: AuthClientPresentationMetadata;
   readonly connectionMethod?: ClientConnectionMethod;
-}) => {
-  return Effect.sync(() => {
-    const url = rpcSocketUrl(input.wsBaseUrl);
-    appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
-    return {
-      socketUrl: url.toString(),
-      socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
-    };
-  });
+}) {
+  const url = rpcSocketUrl(input.wsBaseUrl);
+  yield* appendClientAnalyticsParams(url, input.clientMetadata, input.connectionMethod);
+  return {
+    socketUrl: url.toString(),
+    socketHeaders: { authorization: `Bearer ${input.bearerToken}` },
+  };
 });
 
 export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
@@ -290,7 +308,7 @@ export const resolveRemoteWebSocketConnectionUrl = Effect.fn(
 
   const url = rpcSocketUrl(input.wsBaseUrl);
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
+  yield* appendClientAnalyticsParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });
 
@@ -341,6 +359,6 @@ export const resolveRemoteDpopWebSocketConnectionUrl = Effect.fn(
   });
   url.searchParams.set("wsTicket", Redacted.value(issued.ticket));
   url.searchParams.set("dpop", upgradeProof);
-  appendClientConnectionParams(url, input.clientMetadata, input.connectionMethod);
+  yield* appendClientAnalyticsParams(url, input.clientMetadata, input.connectionMethod);
   return url.toString();
 });

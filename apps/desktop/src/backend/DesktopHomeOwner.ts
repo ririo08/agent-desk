@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
+import type * as Electron from "electron";
 import { msg } from "gt-i18n";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -114,7 +115,7 @@ const isSshLaunchedServe = (pid: number) =>
   );
 
 /**
- * A server that a T3 Code app on another machine launched over SSH, recorded as `managed`
+ * A server that an Agent Desk app on another machine launched over SSH, recorded as `managed`
  * under `<home>/ssh-launch/<key>/`. A newer one may have migrated the database past this app.
  */
 const isYieldingSshServer = Effect.fn("DesktopHomeOwner.isYieldingSshServer")(function* (
@@ -148,7 +149,7 @@ const isYieldingSshServer = Effect.fn("DesktopHomeOwner.isYieldingSshServer")(fu
 });
 
 /**
- * Stops a server that another machine's T3 Code app launched over SSH on this home, so this app
+ * Stops a server that another machine's Agent Desk app launched over SSH on this home, so this app
  * can own it. That app restarts its server through the launch script, which waits on the launch
  * lock held here until this app's backend owns the home, and then adopts that backend instead.
  */
@@ -232,7 +233,7 @@ export const unknownHomeOwnerMessage = (baseDir: string | null): string =>
         ),
       )
     : m(
-        msg`Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`t3 update\`. If the older launcher cannot update, run \`t3 service uninstall\` and optionally reinstall with \`t3 service install\` from a current CLI. Use \`npx t3@latest\` if \`t3\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+        msg`Another Agent Desk server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try \`t3 update\`. If the older launcher cannot update, run \`t3 service uninstall\` and optionally reinstall with \`t3 service install\` from a current CLI. Use \`npx t3@latest\` if \`t3\` is missing or outdated, and pass \`${{ flag: `--base-dir "${baseDir}"` }}\` to each command. Then reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.`,
       );
 
 /** `baseDir` is the T3 home itself, not its `userdata` state directory. */
@@ -257,11 +258,27 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>, baseDir: strin
       }
       return owner.serverVersion
         ? m(
-            msg`Another Agent Desk server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a Agent Desk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another Agent Desk server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If an Agent Desk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another Agent Desk server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a Agent Desk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another Agent Desk server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If an Agent Desk app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen Agent Desk. You can also set a separate T3CODE_HOME and pair with the running server.`,
           );
     },
   });
 };
+
+export const TURN_OFF_LOCAL_ENVIRONMENT_RESPONSE = 0;
+
+/** Offers to open without a local server while the background service owns this T3 home. */
+export const serviceOwnedHomePrompt = (): Electron.MessageBoxOptions => ({
+  type: "warning",
+  message: m(msg("Turn off local environment?")),
+  detail: m(
+    msg(
+      "The background service is already running, so Agent Desk can't start its own server. The service keeps running, and you can connect to it in Settings → Environments.",
+    ),
+  ),
+  buttons: [m(msg("Turn off and open")), m(msg({ context: "button, quits the app" })`Quit`)],
+  defaultId: TURN_OFF_LOCAL_ENVIRONMENT_RESPONSE,
+  cancelId: 1,
+});

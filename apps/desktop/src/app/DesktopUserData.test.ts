@@ -6,7 +6,7 @@ import * as Path from "effect/Path";
 
 import { clearStaleGpuCaches, resolveUserDataPath } from "./DesktopUserData.ts";
 
-it.effect("separates the Windows profile from installed T3 Code profiles", () =>
+it.effect("separates the Windows profile from installed Agent Desk profiles", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;

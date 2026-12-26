@@ -1,13 +1,12 @@
 import { msg } from "gt-i18n";
 import { MarkedText, translatableMessage } from "../errors/translatable.ts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_VERSION,
-  type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
-  type ServerSelfUpdateInput,
-  type ServerSelfUpdateResult,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerSelfUpdateInput, ServerSelfUpdateResult } from "@t3tools/contracts/server";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -115,7 +114,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
-          msg`Update T3 Code on ${{ host: descriptor.label }} manually; it cannot update itself.`,
+          msg`Update Agent Desk on ${{ host: descriptor.label }} manually; it cannot update itself.`,
         ),
       });
     }
@@ -237,7 +236,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
-          msg`${{ host: descriptor.label }} did not come back on a compatible T3 Code version.`,
+          msg`${{ host: descriptor.label }} did not come back on a compatible Agent Desk version.`,
         ),
       });
     }

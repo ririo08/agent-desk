@@ -4,16 +4,16 @@
  * that approves one app's sign-in at a set level. Each carries exactly what an agent
  * sign-in with the chosen access needs.
  */
-import {
-  type AuthCreatePairingCredentialInput,
-  type AuthMcpClientAccess,
-  type AuthPairingCredentialResult,
-} from "@t3tools/contracts";
+import type {
+  AuthCreatePairingCredentialInput,
+  AuthMcpClientAccess,
+  AuthPairingCredentialResult,
+} from "@t3tools/contracts/auth";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
 import type * as HttpClient from "effect/http/HttpClient";
 import * as Option from "effect/Option";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -25,7 +25,7 @@ import { executeAuthenticatedEnvironmentHttpRequest } from "./environmentHttpAut
 import { createEnvironmentCommand } from "./runtime.ts";
 
 const MINT_TIMEOUT_MS = 8_000;
-const PEER_PAIRING_CODE_LABEL = "T3 Code link";
+const PEER_PAIRING_CODE_LABEL = "Agent Desk link";
 const MCP_APPROVAL_CODE_LABEL = "App sign-in";
 
 /** Minting failed; the user can still paste a code from the other environment. */

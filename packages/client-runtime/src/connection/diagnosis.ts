@@ -1,7 +1,7 @@
 import {
   t3ConnectTroubleshootingUrl,
   type T3ConnectTroubleshootingSection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
 
@@ -30,7 +30,7 @@ export interface ConnectionDiagnosis {
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
-  /** The troubleshooting guide section for this failure. Null for direct routes, except a pending T3 Connect sign-in. */
+  /** The troubleshooting guide section for this failure. Null for direct routes, except a missing T3 Connect sign-in. */
   readonly moreInfoUrl: string | null;
 }
 
@@ -74,7 +74,7 @@ function locate(input: ConnectionDiagnosisInput): Located | null {
   if (failure?._tag === "ConnectionBlockedError" && failure.serverUpdateRequired) {
     return { hop: "server", cause: "outdated" };
   }
-  if (failure?.reason === "session-pending") {
+  if (failure?.reason === "session-pending" && failure.failureCause === undefined) {
     return { hop: "device", cause: "session_pending" };
   }
   if (failure?.hop !== undefined) {
@@ -110,10 +110,12 @@ function headline(
       return resolve(msg("This device is offline"));
     case "session_pending":
       return resolve(msg("This device is still loading its T3 Connect sign-in"));
+    case "sign_in_missing":
+      return resolve(msg("This device's T3 Connect sign-in did not load"));
     case "approval_pending":
       return resolve(msg`${{ host }} is waiting for someone to approve this device`);
     case "outdated":
-      return resolve(msg`${{ host }} runs an older T3 Code`);
+      return resolve(msg`${{ host }} runs an older Agent Desk`);
     case "clock_skew":
       return resolve(msg("This device's clock is off"));
     case "session_expired":
@@ -121,15 +123,17 @@ function headline(
     case "session_revoked":
       return resolve(msg`This device's access to ${{ host }} was revoked`);
     case "missing_credential":
-      return resolve(msg`T3 Code on ${{ host }} did not receive this device's sign-in`);
+      return resolve(msg`Agent Desk on ${{ host }} did not receive this device's sign-in`);
     case "dpop_proof_rejected":
       return located.hop === "relay"
         ? resolve(msg("T3 Connect rejected this device's sign-in proof"))
-        : resolve(msg`T3 Code on ${{ host }} rejected this device's sign-in proof`);
+        : resolve(msg`Agent Desk on ${{ host }} rejected this device's sign-in proof`);
     case "not_linked":
       return resolve(msg`${{ host }} is not linked to your T3 Connect account`);
     case "relay_error":
       return resolve(msg("T3 Connect returned an error"));
+    case "server_error":
+      return resolve(msg`Agent Desk on ${{ host }} returned an error`);
     case "tunnel_pending":
       return resolve(msg`${{ host }}'s tunnel is still being set up`);
     case "tunnel_not_enabled":
@@ -138,9 +142,9 @@ function headline(
     case "tunnel_down":
       return resolve(msg`${{ host }}'s tunnel is offline`);
     case "origin_unreachable":
-      return resolve(msg`Tunnel works, but T3 Code on ${{ host }} did not answer`);
+      return resolve(msg`Tunnel works, but Agent Desk on ${{ host }} did not answer`);
     case "invalid_response":
-      return resolve(msg`T3 Code on ${{ host }} sent an unexpected answer`);
+      return resolve(msg`Agent Desk on ${{ host }} sent an unexpected answer`);
     case "dns":
       return resolve(msg`${{ host }}'s tunnel address did not resolve`);
     case "tls":
@@ -172,8 +176,8 @@ function headline(
         return resolve(msg`This device does not have permission to access ${{ host }}`);
       }
       return failure?.reason === "authentication"
-        ? resolve(msg`T3 Code on ${{ host }} did not accept this device`)
-        : resolve(msg`T3 Code on ${{ host }} did not answer`);
+        ? resolve(msg`Agent Desk on ${{ host }} did not accept this device`)
+        : resolve(msg`Agent Desk on ${{ host }} did not answer`);
   }
 }
 
@@ -189,11 +193,18 @@ function steps(
   );
   switch (located.cause) {
     case "offline":
-      return [resolve(msg("Connect this device to the internet. T3 Code reconnects on its own."))];
+      return [
+        resolve(msg("Connect this device to the internet. Agent Desk reconnects on its own.")),
+      ];
     case "session_pending":
       return [
-        resolve(msg("Wait a moment. T3 Code retries on its own.")),
-        resolve(msg("If it keeps waiting, reload or restart T3 Code on this device.")),
+        resolve(msg("Wait a moment. Agent Desk retries on its own.")),
+        resolve(msg("If it keeps waiting, reload or restart Agent Desk on this device.")),
+      ];
+    case "sign_in_missing":
+      return [
+        resolve(msg("Reload or restart Agent Desk on this device.")),
+        resolve(msg("If it still does not load, sign in to T3 Connect again in Settings.")),
       ];
     case "approval_pending": {
       const code =
@@ -212,7 +223,7 @@ function steps(
       ];
     }
     case "outdated":
-      return [resolve(msg`Update T3 Code on ${{ host }}.`)];
+      return [resolve(msg`Update Agent Desk on ${{ host }}.`)];
     case "clock_skew":
       return [
         resolve(
@@ -263,11 +274,18 @@ function steps(
         resolve(msg`On ${{ host }}, open Settings > Sharing & access and turn T3 Connect on.`),
       ];
     case "tunnel_pending":
-      return [resolve(msg("Wait a minute. T3 Code retries on its own.")), checkHost];
+      return [resolve(msg("Wait a minute. Agent Desk retries on its own.")), checkHost];
     case "relay_error":
       return [
-        resolve(msg("Wait a few minutes. T3 Code retries on its own.")),
+        resolve(msg("Wait a few minutes. Agent Desk retries on its own.")),
         resolve(msg("If it keeps failing, copy the diagnostics and report it.")),
+      ];
+    case "server_error":
+      return [
+        resolve(msg`Retry. If it keeps failing, restart Agent Desk on ${{ host }}.`),
+        resolve(
+          msg`If that doesn't help, copy the diagnostics and check Agent Desk's log on ${{ host }} for the trace ID.`,
+        ),
       ];
     case "tunnel_not_enabled":
       return [
@@ -276,7 +294,7 @@ function steps(
     case "released":
     case "tunnel_down":
       return [
-        resolve(msg`Make sure ${{ host }} is awake and T3 Code is running on it.`),
+        resolve(msg`Make sure ${{ host }} is awake and Agent Desk is running on it.`),
         checkHost,
         resolve(
           msg`A VPN or Tailscale exit node on ${{ host }} can block the tunnel (port 7844). Turn it off or allow the tunnel.`,
@@ -284,7 +302,7 @@ function steps(
       ];
     case "origin_unreachable":
     case "invalid_response":
-      return [resolve(msg`Open or restart T3 Code on ${{ host }}.`), checkHost];
+      return [resolve(msg`Open or restart Agent Desk on ${{ host }}.`), checkHost];
     // The relay saw these on its way to the host, so the fix is on the host.
     case "dns":
     case "tls":
@@ -298,7 +316,7 @@ function steps(
   switch (located.hop) {
     case "device":
       return [
-        resolve(msg("Restart T3 Code on this device.")),
+        resolve(msg("Restart Agent Desk on this device.")),
         resolve(msg`If it keeps failing, remove ${{ host }} from this device and add it again.`),
       ];
     case "relay":
@@ -333,14 +351,14 @@ function steps(
         ? [
             relayPath
               ? resolve(
-                  msg`T3 Code on ${{ host }} did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again.`,
+                  msg`Agent Desk on ${{ host }} did not accept this device's sign-in. Retry, or sign out of T3 Connect and sign in again.`,
                 )
               : resolve(
                   msg`This device's sign-in to ${{ host }} expired or was revoked. Pair it again with a new pairing link from ${{ host }}.`,
                 ),
           ]
         : [
-            resolve(msg`Make sure T3 Code is running on ${{ host }}.`),
+            resolve(msg`Make sure Agent Desk is running on ${{ host }}.`),
             resolve(msg("Retry. If it keeps failing, copy the diagnostics.")),
           ];
   }
@@ -358,6 +376,7 @@ function helpSection(
     case "clock_skew":
       return "the-clock-is-off";
     case "session_pending":
+    case "sign_in_missing":
     case "approval_pending":
     case "session_expired":
     case "session_revoked":
@@ -372,6 +391,8 @@ function helpSection(
     case "tunnel_down":
     case "tunnel_pending":
       return "the-hosts-tunnel-is-offline";
+    case "server_error":
+      return "t3-code-on-the-host-returned-an-error";
     case "origin_unreachable":
     case "invalid_response":
       return "the-tunnel-works-but-t3-code-does-not-answer";
@@ -420,7 +441,7 @@ function hopLabel(hop: ConnectionHop, host: string, resolve: M): string {
     case "tunnel":
       return resolve(msg`${{ host }} tunnel`);
     case "server":
-      return resolve(msg`T3 Code on ${{ host }}`);
+      return resolve(msg`Agent Desk on ${{ host }}`);
   }
 }
 
@@ -492,7 +513,7 @@ export function presentConnectionDiagnosis(
     steps: steps(host, located, failure, relayPath, resolve),
     facts,
     moreInfoUrl:
-      relayPath || located.cause === "session_pending"
+      relayPath || located.cause === "session_pending" || located.cause === "sign_in_missing"
         ? t3ConnectTroubleshootingUrl(helpSection(located, failure))
         : null,
   };
@@ -503,7 +524,7 @@ const HOP_MARK = { ok: "ok", failed: "FAILED", unchecked: "not checked" } as con
 /** One plain-text block for bug reports. */
 export function connectionDiagnosisText(hostLabel: string, diagnosis: ConnectionDiagnosis): string {
   return [
-    `T3 Code connection to ${hostLabel}: ${diagnosis.headline}`,
+    `Agent Desk connection to ${hostLabel}: ${diagnosis.headline}`,
     "",
     ...diagnosis.hops.map((hop) => `${hop.label}: ${HOP_MARK[hop.result]}`),
     "",
