@@ -452,7 +452,7 @@ it("waits for a ready agent to start, and Start without an agent still finishes 
   appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);
   await using screen = await mountWelcome();
   await expect
-    .element(screen.getByRole("heading", { name: "Welcome to Agent Desk" }))
+    .element(screen.getByRole("heading", { name: "Set up your agents. Install, sign in, paste a code." }))
     .toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "privacy and diagnostics" }))
