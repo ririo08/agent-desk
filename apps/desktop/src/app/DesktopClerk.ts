@@ -9,7 +9,10 @@ import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { msg } from "gt-i18n";
 
+import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
+import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
+import * as ElectronShell from "../electron/ElectronShell.ts";
 import { m } from "../i18n/messages.ts";
 import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
 import { promptLinkAppPath } from "@t3tools/shared/promptLinks";
@@ -61,8 +64,10 @@ const DEV_SUPERVISED_LAUNCH_FLAG = "--t3code-dev-supervised";
 export const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const electronApp = yield* ElectronApp.ElectronApp;
+  const shell = yield* ElectronShell.ElectronShell;
   const path = yield* Path.Path;
 
+  // Must not yield: the bridge registers a scheme Electron rejects once ready.
   const userDataPath = yield* DesktopUserData.resolveUserDataPath(environment);
   yield* electronApp.setPath("userData", userDataPath);
 
@@ -100,6 +105,16 @@ export const make = Effect.gen(function* () {
   };
   yield* electronApp.on("open-url", (event: { preventDefault: () => void }, url: string) => {
     if (handleOpenUrl(url)) event.preventDefault();
+  });
+  // open-file can too, and a remote managed policy can hold configure back for seconds.
+  const pendingOpenFiles: Array<string> = [];
+  let handleOpenFile = (file: string): void => {
+    pendingOpenFiles.push(file);
+  };
+  yield* electronApp.on("open-file", (event: { preventDefault: () => void }, file: string) => {
+    if (!DesktopWebLinks.isWebPageFile(file)) return;
+    event.preventDefault();
+    handleOpenFile(file);
   });
 
   return DesktopClerk.of({
@@ -179,6 +194,33 @@ export const make = Effect.gen(function* () {
         return true;
       };
 
+      const startProviderAuthHandoff = (value: string | undefined) => {
+        if (!value) return false;
+        const request = readCodexAuthHandoff(value, environment.isDevelopment);
+        if (!request) return false;
+        void runPromise(
+          Effect.gen(function* () {
+            yield* electronApp.whenReady;
+            yield* Effect.tryPromise({
+              try: (signal) =>
+                receiveCodexAuthCallback(
+                  request.authorizationUrl,
+                  (url) => runPromise(shell.openExternal(url)),
+                  (callbackUrl) => codexAuthDeliveryUrl(request, callbackUrl),
+                  signal,
+                ),
+              catch: () =>
+                new CodexAuthCallbackError({
+                  detail:
+                    "Could not receive hosted web ChatGPT sign-in. Retry or use the redirect URL in the web app.",
+                }),
+            });
+          }).pipe(
+            Effect.catch(() => Effect.logWarning("Could not complete ChatGPT desktop handoff.")),
+          ),
+        );
+        return true;
+      };
       const resumeProviderAuth = (value: string | undefined) => {
         const destination = providerAuthReturnUrl(value);
         const expectedOrigin = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://app`;
@@ -204,22 +246,22 @@ export const make = Effect.gen(function* () {
         return true;
       };
       const args = yield* HostProcess.Arguments;
-      args.some((value) => openAppLink(value));
+      args.some((value) => startProviderAuthHandoff(value) || openAppLink(value));
       const openWebLink = (url: string) => {
         if (!DesktopWebLinks.isWebLink(url)) return false;
         void runPromise(webLinks.receive(url));
         return true;
       };
       handleOpenUrl = (url) =>
+        startProviderAuthHandoff(url) ||
         resumeProviderAuth(url) ||
         openWebLink(url) ||
         openAppLink(url);
       for (const url of pendingOpenUrls.splice(0)) handleOpenUrl(url);
-      yield* electronApp.on("open-file", (event: { preventDefault: () => void }, path: string) => {
-        if (!DesktopWebLinks.isWebPageFile(path)) return;
-        event.preventDefault();
-        void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
-      });
+      handleOpenFile = (file) => {
+        void runPromise(webLinks.receive(NodeURL.pathToFileURL(file).href));
+      };
+      for (const file of pendingOpenFiles.splice(0)) handleOpenFile(file);
       const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
       let relaunchAfterQuit = false;
       handleSecondInstance = (argv, additionalData) => {
@@ -246,7 +288,7 @@ export const make = Effect.gen(function* () {
         if (
           argv?.some(
             (value) =>
-              resumeProviderAuth(value) || openAppLink(value),
+              startProviderAuthHandoff(value) || resumeProviderAuth(value) || openAppLink(value),
           )
         )
           return;

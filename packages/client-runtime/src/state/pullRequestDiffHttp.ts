@@ -1,16 +1,13 @@
 import { msg } from "gt-i18n";
 import { type MarkedText, markedTextEnglish } from "../errors/translatable.ts";
-import {
-  EnvironmentAuthInvalidError,
-  type PullRequestDiffInput,
-  type PullRequestDiffResult,
-} from "@t3tools/contracts";
+import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
+import type { PullRequestDiffInput, PullRequestDiffResult } from "@t3tools/contracts/pullRequest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import type { PreparedConnection } from "../connection/model.ts";
@@ -46,7 +43,7 @@ export class PullRequestDiffCredentialRejectedError extends Schema.TaggedError<P
     }
     return [
       msg(
-        "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen T3 Code.",
+        "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen Agent Desk.",
       ),
     ];
   }

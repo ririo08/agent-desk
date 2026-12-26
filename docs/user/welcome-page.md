@@ -1,6 +1,6 @@
 # Welcome page
 
-The Welcome page runs on a fresh local installation to help you verify an agent and optionally import existing projects and conversations. Only one ready agent is required to start.
+The Welcome page runs on a fresh local installation to help you verify an agent, optionally import existing projects and conversations, and connect the mobile app. Only one ready agent is required to start.
 
 - On a fresh desktop install, it first offers an optional sign-in to T3 Connect. Signing in opens T3 Connect setup, where you choose what to share. **Skip for now** goes straight to agent setup, and you can sign in later from the bottom of the Settings sidebar.
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
@@ -9,7 +9,7 @@ The Welcome page runs on a fresh local installation to help you verify an agent 
 
 ## Agents
 
-Agent Desk lists detected agents first (ready ones on top), followed by **Add more agents** for all other supported providers:
+Claude Code, Codex, and Antigravity are always listed first. Other agents on the computer follow, then **Add more agents** for everything else.
 
 **Set up** opens one agent and walks you through numbered steps. Only one agent is open at a time.
 
@@ -27,11 +27,17 @@ Codex on another device shows a code instead: copy it, then enter it on the page
 
 Projects and the phone open once one agent is ready. Click **Start** then, or **Start without an agent** to enter the app immediately.
 
+## Phone
+
+Select **Set up** to scan the QR code for iOS or Android, then sign in to T3 Connect on both devices. If T3 Connect is unavailable or disabled by policy, pair with a code from **Settings → Sharing & access**.
+
 ## Projects and conversation import
 
 Agent Desk scans directories used by Claude Code, Codex, and Pi (turn on Pi under **Add more agents** to include Pi sessions).
 
-- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects, Codex scratch directories, and `Downloads`). Use **Review all** to customize the selection.
+- Git repositories active in the last 30 days with at least three conversations are pre-selected (excluding already-added projects). Use **Review all** to customize the selection.
+- Your home directory, the system temporary directory, and `Downloads` are never offered on their own. Add one as a project first, for example `t3 project add ~`, and it appears in **Review all** with its conversations.
+- Codex chats kept in its scratch folder count toward their Codex project.
 - Conversations active in the last 30 days are imported so you can continue them in Agent Desk.
 
 ### Import limits
