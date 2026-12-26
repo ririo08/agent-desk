@@ -668,9 +668,9 @@ const disabledStatus: ServerTelemetryStatus = {
 export const layer = Layer.succeed(AnalyticsService, {
   status: Effect.succeed(disabledStatus),
   statusChanges: Stream.make(disabledStatus),
-  record: () => Effect.succeed(false),
-  recordError: () => Effect.succeed(false),
-  setTier: () =>
+  record: Effect.fn("AnalyticsService.disabledRecord")(() => Effect.succeed(false)),
+  recordError: Effect.fn("AnalyticsService.disabledRecordError")(() => Effect.succeed(false)),
+  setTier: Effect.fn("AnalyticsService.disabledSetTier")(() =>
     Effect.fail(
       new TelemetryLockedError({
         effectiveTier: "off",
@@ -678,7 +678,8 @@ export const layer = Layer.succeed(AnalyticsService, {
         lockDetail: "Agent Desk",
       }),
     ),
+  ),
   flush: Effect.void,
-  recordOwners: () => Effect.void,
-  watchOwners: () => Effect.void,
+  recordOwners: Effect.fn("AnalyticsService.disabledRecordOwners")(() => Effect.void),
+  watchOwners: Effect.fn("AnalyticsService.disabledWatchOwners")(() => Effect.void),
 });

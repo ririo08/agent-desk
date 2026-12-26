@@ -346,7 +346,7 @@ export const make = Effect.gen(function* () {
   const scope = yield* Effect.scope;
   const readRuntimeFields = Effect.all({
     agentActivityPublishing: Effect.succeed(false),
-    alwaysOn: Effect.succeed(undefined),
+    alwaysOn: Effect.undefined,
   });
   type RuntimeFields = Effect.Success<typeof readRuntimeFields>;
   let lastRuntimeFields: RuntimeFields = { agentActivityPublishing: false, alwaysOn: undefined };

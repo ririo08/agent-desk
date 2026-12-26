@@ -99,5 +99,5 @@ export const layer = Layer.effect(RelayDeliveryProof, make).pipe(
 );
 
 export const layerDisabled = Layer.succeed(RelayDeliveryProof, {
-  verify: Effect.fn("RelayDeliveryProof.disabledVerify")(() => Effect.succeedNone),
+  verify: Effect.fn("RelayDeliveryProof.disabledVerify")(() => Effect.succeed(direct)),
 });

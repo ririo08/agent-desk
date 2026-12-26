@@ -210,7 +210,7 @@ function UpdateEverythingDialogContent({
                   <span role="columnheader">
                     <T>Machine</T>
                   </span>
-                  <span role="columnheader">Agent Desk</span>
+                  <span role="columnheader"><T>Agent Desk</T></span>
                   <span role="columnheader">
                     <T>Providers</T>
                   </span>

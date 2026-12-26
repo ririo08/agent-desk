@@ -407,7 +407,7 @@ export const prepareDesktopSshEnvironment = Effect.fn("web.connectionPlatform.ss
 
 const analyticsDevice = {
   enabled: () => false,
-  id: Effect.succeed(Option.none()),
+  id: Effect.succeedNone,
 };
 
 const PRIMARY_SESSION_CHECK_TIMEOUT = Duration.seconds(3);
