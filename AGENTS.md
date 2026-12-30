@@ -1,20 +1,20 @@
 # Agent Desk
 
-Agent Desk is an independent fork of [T3 Code](https://github.com/pingdotgg/t3code) for local coding agents and Git workflows. The fork ships Windows x64 (with a WSL runtime) and Linux x64 desktop builds and serves its bundled web client. Keep local provider authentication and user-initiated provider and Git traffic working. Keep direct pairing over LAN and Tailscale working with the existing environment authentication.
+Agent Desk is an independent fork of [T3 Code](https://github.com/pingdotgg/t3code) for local coding agents and Git workflows. The fork ships Windows x64 desktop builds (with a WSL runtime) and serves its bundled web client. Keep local provider authentication and user-initiated provider and Git traffic working. Keep direct pairing over LAN and Tailscale working with the existing environment authentication.
 
 ## Fork policy
 
 - Disable product analytics, tracking identifiers, agent feedback delivery, external OTLP diagnostics, and relay telemetry in the production server, desktop app, and bundled web client. Wire disabled services at startup and remove telemetry-only callers that would otherwise read credentials or collect identifiers. Saved settings and environment variables must leave those outbound paths disabled. Preserve local logs, traces, resource diagnostics, and displayed provider usage. See [Privacy and diagnostics](docs/user/telemetry.md) and [Product analytics](docs/internals/08_product-analytics.md).
 - Keep T3 Connect, managed tunnels, relay publishing, and hosted guest links disabled. Direct WebSocket connections, local pairing, and provider sign-in use their existing paths.
-- Use Agent Desk branding and its separate app identity and state directories. Retain the fork's GitHub Actions. The build workflow produces Windows and Linux artifacts and can publish an unsigned Windows preview to this fork's GitHub Releases. Official T3 hosting, deployment, registries, stores, and updater feeds stay disabled for the fork.
+- Use Agent Desk branding and its separate app identity and state directories. Retain the fork's GitHub Actions. The build workflow produces a Windows installer and its WSL Linux CLI archive and can publish an unsigned Windows preview to this fork's GitHub Releases. Official T3 hosting, deployment, registries, stores, and updater feeds stay disabled for the fork.
 
 ## Sync upstream
 
 - `origin` is `ririo08/agent-desk` and `upstream` is `pingdotgg/t3code`. Pull in tagged stable releases and preserve both histories with merge commits.
 - The [sync workflow](.github/workflows/sync-upstream.yml) checks the latest stable release on a schedule. It prepares a draft PR if the merge is clean and lists conflicting files if it stops. Resolve source conflicts file by file on the release branch, keeping the fork policy and compatible upstream fixes. Preserve the fork's workflow/action directories and deployment configuration.
-- Upstream source at a release tag may still carry the previous version in package manifests. Verify the preview build version matches the tag being integrated and update the fork's release manifests with `node scripts/update-release-package-versions.ts <version>` when needed.
+- Upstream source at a release tag may still carry the previous version in package manifests. Update the fork-owned `.github/agent-desk-version` to the integrated stable tag without the leading `v` when resolving a sync manually. The clean-sync workflow updates it automatically. The build aligns the actual package manifests in the runner.
 - Review and merge sync PRs manually using **Create a merge commit**. Record the upstream tag, privacy-sensitive conflict decisions, and verification results in the PR.
-- Merging a stable sync PR into `main` starts the [desktop build](.github/workflows/build-desktop.yml) at that merge commit and publishes the Windows preview once both builds pass. To run the same release for an already-merged sync PR, dispatch that workflow on `main` with `sync_pr` and `publish`.
+- Syncing upstream and publishing are separate. Dispatch the [desktop build](.github/workflows/build-desktop.yml) on `main` to build its current commit, and turn on `publish` only to publish the Windows preview. A merge alone never publishes.
 
 ## Code Review Rules
 
@@ -61,7 +61,7 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 ## Verifying
 
 - Before pushing, run `vp run check:changed origin/main`. The [PR checks workflow](.github/workflows/pull-request-checks.yml) runs affected type checks and related tests with `vp run check:changed --typecheck-and-test <base>`. Use targeted checks for local iteration.
-- Run the fork's Windows and Linux build workflow before publishing an installer. Exercise Windows startup and the WSL backend when packaging or runtime startup changes.
+- Run the fork's Windows and WSL runtime build workflow before publishing an installer. Exercise Windows startup and the WSL backend when packaging or runtime startup changes.
 - Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run typecheck` (`effect-tsgo tsrs --noEmit`). Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
 - Proof of a fix is not automatically a permanent test: commit a new test only when it clears the keep bar in [15_testing.md](docs/internals/15_testing.md) (zero new tests is valid, and almost never add a new standalone test file for a single bug fix). Follow [15_testing.md](docs/internals/15_testing.md) for draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/15_testing.md#scenarios) (`vp run scenarios:prove`).
 - Give user-visible frontend changes one integrated pass in a real client: `test-t3-app` for web, `test-t3-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.

@@ -1,15 +1,12 @@
 # Install Agent Desk
 
 Agent Desk runs coding agents on the host that holds your code and provider sign-ins. Use the
-desktop app on Windows or Linux. Other devices can use the bundled web app from that host.
+desktop app on Windows. Other devices can use the bundled web app from that host.
 
 ## Desktop app
 
 - **Windows x64** — Download the setup EXE from [Agent Desk releases](https://github.com/ririo08/agent-desk/releases)
   and run it. The preview is unsigned. Its WSL server runtime is included in the installer.
-- **Linux x64** — Download `linux-x64-appimage` from a successful
-  [desktop build](https://github.com/ririo08/agent-desk/actions/workflows/build-desktop.yml). Sign in to
-  GitHub to download the artifact, extract the AppImage, then mark it executable and open it.
 
 ### Windows Subsystem for Linux
 

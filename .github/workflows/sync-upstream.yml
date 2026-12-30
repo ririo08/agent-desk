@@ -95,6 +95,11 @@ jobs:
           fi
           git diff --cached --exit-code "$base" -- "${protected_paths[@]}"
 
+          # Keep the fork release base in sync with the verified upstream tag, not
+          # the upstream package manifests (which can still have the prior version).
+          printf '%s\n' "${tag#v}" > .github/agent-desk-version
+          git add .github/agent-desk-version
+
           remote_branch=$(git ls-remote --heads origin "$branch_ref")
           if [[ -n $remote_branch ]]; then
             # A previous run may have pushed the branch before PR creation failed.
@@ -104,7 +109,8 @@ jobs:
             )
             if [[ $branch_release != "$release_commit" || -n $extra ]] ||
               ! git merge-base --is-ancestor "$branch_base" "$base" ||
-              ! git diff --quiet "$branch_base" "$branch_commit" -- "${protected_paths[@]}"; then
+              ! git diff --quiet "$branch_base" "$branch_commit" -- "${protected_paths[@]}" ||
+              [[ $(git show "$branch_commit:.github/agent-desk-version") != "${tag#v}" ]]; then
               echo "::error::Existing sync branch has unexpected history or protected changes: $branch"
               exit 1
             fi
@@ -122,6 +128,7 @@ jobs:
           - [ ] Check identifier collection, including reads of authentication files for telemetry.
           - [ ] Check new or changed outbound connections, including T3 Connect and any effect on direct Tailscale connections.
           - [ ] Review dependency and lockfile changes.
+          - [ ] Confirm the fork version marker matches the upstream tag.
           - [ ] Check for distribution or deployment configuration changes outside the protected paths.
           - [ ] After review, merge manually using **Create a merge commit** to preserve upstream history.
           EOF

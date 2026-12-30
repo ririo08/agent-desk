@@ -2,12 +2,22 @@
 
 ## Agent Desk fork
 
-Run **Build Windows and Linux desktop** manually in GitHub Actions to build an unsigned x64
-Windows NSIS installer, a Linux AppImage, and a Linux CLI archive from the selected ref.
-The Windows installer embeds that run's Linux CLI for WSL. Downloads are stored as Actions
-artifacts for seven days. The fork also runs **Sync upstream stable release** to open draft
-sync PRs. To publish the Windows installer and its SHA-256 checksum as a GitHub prerelease,
-run the build on `main` and select **Publish the Windows installer as an Agent Desk prerelease**.
+Run **Build Windows desktop** manually on `main` in GitHub Actions. It builds the
+current commit, an unsigned Windows x64 NSIS installer, and its matching Linux CLI
+archive for WSL. The Windows and WSL jobs start in parallel; packaging embeds the
+WSL archive after it passes its smoke test. There is no Linux AppImage build in the
+fork's distribution workflow. Downloads are stored as Actions artifacts for seven days.
+
+Select **Publish the Windows installer as an Agent Desk prerelease** only when
+publishing the installer and SHA-256 checksum to GitHub Releases. The run creation date
+and run number keep the preview version consistent across retries. Merging code or
+running PR validation does not publish.
+
+The separate **Sync upstream stable release** workflow opens draft sync PRs for
+clean merges and reports source conflicts for manual resolution. In a manually
+resolved stable sync PR, update `.github/agent-desk-version` to the included upstream
+tag's version (without `v`); clean sync PRs update it automatically. This prevents
+the previous version in upstream manifests from labelling a newer build incorrectly.
 The workflows described below are upstream references.
 
 ## Upstream T3 Code
