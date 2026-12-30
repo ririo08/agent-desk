@@ -10,7 +10,6 @@ Connect from another device with a direct LAN or Tailscale pairing link.
 
 - **Windows x64** — Get the setup EXE from [Agent Desk releases](https://github.com/ririo08/agent-desk/releases).
   The preview is unsigned and includes a backend for WSL.
-- **Linux x64** — Get the AppImage from a successful [desktop build](https://github.com/ririo08/agent-desk/actions/workflows/build-desktop.yml).
 - Open Agent Desk, set up a local provider such as Codex or Claude, and open a project.
 
 See [Install Agent Desk](./docs/user/install.md) for setup instructions.

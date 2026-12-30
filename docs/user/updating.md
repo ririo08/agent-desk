@@ -1,8 +1,7 @@
 # Updating Agent Desk
 
 Install new preview builds manually from [Agent Desk releases](https://github.com/ririo08/agent-desk/releases).
-Use the current setup EXE on Windows. On Linux, replace your AppImage with one from the
-[desktop build workflow](https://github.com/ririo08/agent-desk/actions/workflows/build-desktop.yml).
+Use the current setup EXE on Windows. It includes the matching WSL runtime.
 Close the running app before updating, and update hosts and clients together if you see a
 version mismatch.
 

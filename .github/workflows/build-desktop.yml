@@ -1,26 +1,24 @@
-name: Build Windows and Linux desktop
+name: Build Windows desktop
 
 on:
+  # Exercise changes to this workflow without publishing a release.
   pull_request:
     branches: [main]
-    types: [closed]
+    paths:
+      - .github/workflows/build-desktop.yml
   workflow_dispatch:
     inputs:
       publish:
         description: Publish the Windows installer as an Agent Desk prerelease
         type: boolean
         default: false
-      sync_pr:
-        description: Merged upstream stable PR number to build from main
-        type: string
-        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-desktop-${{ (github.event_name == 'pull_request' || inputs.publish) && 'publish' || 'build' }}-${{ github.event.pull_request.number || inputs.sync_pr || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
+  group: build-desktop-${{ github.event_name == 'workflow_dispatch' && inputs.publish && 'publish' || 'build' }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || !inputs.publish }}
 
 env:
   T3CODE_TELEMETRY_ENABLED: "false"
@@ -28,88 +26,70 @@ env:
   OTEL_SDK_DISABLED: "true"
 
 jobs:
-  linux:
-    name: Linux x64
+  prepare:
+    name: Select source and version
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.repository == 'ririo08/agent-desk' &&
-       github.event.pull_request.merged &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       startsWith(github.event.pull_request.head.ref, 'upstream/stable-v'))
+      github.repository == 'ririo08/agent-desk' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      actions: read
     outputs:
       commit: ${{ steps.source.outputs.commit }}
       upstream_tag: ${{ steps.source.outputs.upstream_tag }}
-      version: ${{ steps.version.outputs.value }}
+      version: ${{ steps.source.outputs.version }}
     steps:
-      - name: Select the release source
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            .github/agent-desk-version
+            .github/actions/drop-checkout-credentials/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/drop-checkout-credentials
+
+      - name: Resolve the immutable source and preview version
         id: source
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          SYNC_PR: ${{ github.event.pull_request.number || inputs.sync_pr }}
         run: |
-          if [[ -z "$SYNC_PR" ]]; then
-            printf 'commit=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ $GITHUB_REF != refs/heads/main || ! $SYNC_PR =~ ^[1-9][0-9]*$ ]]; then
-            echo '::error::Select main and enter the number of a merged stable sync PR.'
+          base=$(cat .github/agent-desk-version)
+          if [[ ! $base =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::The Agent Desk base version must be X.Y.Z.'
             exit 1
           fi
-          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$SYNC_PR" | jq -er --arg repo "$GITHUB_REPOSITORY" '
-            select(.merged and .base.ref == "main" and .head.repo.full_name == $repo)
-            | [.head.ref, .merge_commit_sha, .merged_at] | @tsv
-          ')
-          read -r branch commit merged_at <<< "$pr"
-          if [[ ! $branch =~ ^upstream/stable-v[0-9]+\.[0-9]+\.[0-9]+$ || ! $commit =~ ^[0-9a-f]{40}$ ]]; then
-            echo '::error::The merged PR must come from a stable upstream sync branch.'
-            exit 1
-          fi
-          tag=${branch#upstream/stable-}
-          stable_tag=$(gh api "repos/pingdotgg/t3code/releases/tags/$tag" \
-            --jq 'select(.draft == false and .prerelease == false) | .tag_name')
-          if [[ $stable_tag != "$tag" ]]; then
-            echo '::error::The PR must integrate a published, stable upstream release.'
-            exit 1
-          fi
+          # The run creation date remains stable even when a failed job is retried later.
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          version="$base-preview.$(TZ=Asia/Tokyo date -d "$created" +%Y%m%d).$GITHUB_RUN_NUMBER"
+          printf 'commit=%s\nupstream_tag=v%s\nversion=%s\n' "$GITHUB_SHA" "$base" "$version" >> "$GITHUB_OUTPUT"
+          printf 'Source: `%s`\n\nVersion: `%s`\n' "$GITHUB_SHA" "$version" >> "$GITHUB_STEP_SUMMARY"
 
-          # The merge date and PR number keep the release version stable across retries.
-          version="${tag#v}-preview.$(TZ=Asia/Tokyo date -d "$merged_at" +%Y%m%d).$SYNC_PR"
-          printf 'commit=%s\nupstream_tag=%s\nversion=%s\n' "$commit" "$tag" "$version" >> "$GITHUB_OUTPUT"
-
+  wsl:
+    name: WSL runtime (Linux x64)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ steps.source.outputs.commit }}
-          fetch-depth: ${{ steps.source.outputs.upstream_tag == '' && 1 || 0 }}
+          ref: ${{ needs.prepare.outputs.commit }}
           sparse-checkout: |
             /*
             !/.repos/
           sparse-checkout-cone-mode: false
       - uses: ./.github/actions/drop-checkout-credentials
 
-      - name: Verify the merged upstream tag
-        if: steps.source.outputs.upstream_tag != ''
-        env:
-          UPSTREAM_TAG: ${{ steps.source.outputs.upstream_tag }}
-        run: |
-          git fetch --no-tags https://github.com/pingdotgg/t3code.git "refs/tags/$UPSTREAM_TAG"
-          upstream_commit=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
-          previous_main=$(git rev-parse --verify 'HEAD^1^{commit}')
-          if ! git merge-base --is-ancestor "$upstream_commit" HEAD ||
-            git merge-base --is-ancestor "$upstream_commit" "$previous_main"; then
-            echo "::error::This PR merge must introduce upstream $UPSTREAM_TAG into main."
-            exit 1
-          fi
-
-      - name: Install native build dependencies
+      - name: Install native CLI build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libatomic1 libsecret-1-dev pkg-config imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1 patchelf
+          sudo apt-get install -y build-essential libatomic1 libsecret-1-dev pkg-config patchelf
 
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
@@ -118,29 +98,15 @@ jobs:
           run-install: false
 
       - name: Install workspace dependencies
-        run: vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+        run: vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/scripts...
 
-      - name: Set the preview version
-        id: version
-        env:
-          SYNC_VERSION: ${{ steps.source.outputs.version }}
+      - name: Build the server and bundled web client
         run: |
-          version=$SYNC_VERSION
-          if [[ -z "$version" ]]; then
-            base=$(node -p "require('./apps/server/package.json').version.split('-')[0]")
-            version="$base-preview.$(TZ=Asia/Tokyo date +%Y%m%d).$GITHUB_RUN_NUMBER"
-          fi
-          node scripts/update-release-package-versions.ts "$version"
-          echo "value=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Build the Linux AppImage
-        env:
-          BUILD_VERSION: ${{ steps.version.outputs.value }}
-        run: node scripts/build-desktop-artifact.ts --platform linux --target AppImage --arch x64 --build-version "$BUILD_VERSION" --verbose
+          node scripts/update-release-package-versions.ts "$BUILD_VERSION"
+          vp run --filter t3 build
+          node scripts/apply-web-brand-assets.ts production apps/server/dist/client
 
       - name: Build and smoke-test the Linux CLI for WSL
-        env:
-          BUILD_VERSION: ${{ steps.version.outputs.value }}
         run: |
           cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-unknown-linux-gnu
           mkdir -p cli-resource-monitor/linux-x64
@@ -151,29 +117,29 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-x64-appimage
-          path: release/*.AppImage
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
           name: linux-x64-cli
           path: release-cli/*.tar.gz
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+          overwrite: true
 
   windows:
     name: Windows x64
-    needs: linux
+    # Start alongside WSL; only installer packaging needs the completed Linux archive.
+    needs: prepare
     runs-on: windows-2025
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ needs.linux.outputs.commit }}
+          ref: ${{ needs.prepare.outputs.commit }}
           sparse-checkout: |
             /*
             !/.repos/
@@ -189,21 +155,60 @@ jobs:
       - name: Install workspace dependencies
         run: vp install --frozen-lockfile --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: linux-x64-cli
-          path: wsl-runtime
-
-      - name: Build the Windows NSIS installer
+      - name: Build Windows desktop bundles while WSL builds
         shell: pwsh
-        env:
-          BUILD_VERSION: ${{ needs.linux.outputs.version }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           node scripts/update-release-package-versions.ts $env:BUILD_VERSION
           rustup target add x86_64-pc-windows-msvc
+          vp run build:desktop
+
+      - name: Wait for the WSL archive
+        shell: pwsh
+        timeout-minutes: 25
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          $run = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+          function Test-Archive {
+            $archives = Invoke-RestMethod -Headers $headers -Uri "$run/artifacts?name=linux-x64-cli"
+            @($archives.artifacts | Where-Object { -not $_.expired }).Count -gt 0
+          }
+          while ($true) {
+            try {
+              if (Test-Archive) {
+                Write-Host "WSL archive ready."
+                exit 0
+              }
+              $jobs = Invoke-RestMethod -Headers $headers -Uri "$run/jobs?per_page=100&filter=latest"
+              $wsl = $jobs.jobs | Where-Object { $_.name -eq 'WSL runtime (Linux x64)' } | Select-Object -First 1
+              if ($wsl.conclusion) {
+                if (Test-Archive) { exit 0 }
+                Write-Host "::error::WSL build ended ($($wsl.conclusion)) without a runtime archive."
+                exit 1
+              }
+            } catch {
+              Write-Warning "Could not read this run's artifacts or jobs: $($_.Exception.Message)"
+            }
+            Start-Sleep -Seconds 10
+          }
+
+      - name: Download the matching Linux CLI archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-x64-cli
+          path: wsl-runtime
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+
+      - name: Package the Windows NSIS installer
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           $archive = "wsl-runtime/t3-${env:BUILD_VERSION}-linux-x64.tar.gz"
-          node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version $env:BUILD_VERSION --wsl-runtime $archive --verbose
+          node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 --build-version $env:BUILD_VERSION --wsl-runtime $archive --skip-build --verbose
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -212,14 +217,15 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+          overwrite: true
 
   publish:
     name: Publish the Windows prerelease
     if: >-
       github.repository == 'ririo08/agent-desk' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'pull_request' || inputs.publish)
-    needs: [linux, windows]
+      github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: [prepare, wsl, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -233,9 +239,9 @@ jobs:
       - name: Create a GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_VERSION: ${{ needs.linux.outputs.version }}
-          SOURCE_COMMIT: ${{ needs.linux.outputs.commit }}
-          UPSTREAM_TAG: ${{ needs.linux.outputs.upstream_tag }}
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+          SOURCE_COMMIT: ${{ needs.prepare.outputs.commit }}
+          UPSTREAM_TAG: ${{ needs.prepare.outputs.upstream_tag }}
         shell: bash
         run: |
           cd release
