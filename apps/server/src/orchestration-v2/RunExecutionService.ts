@@ -1,3 +1,5 @@
+import * as AgentDeskMemory from "../agentDeskMemory/MemoryManager.ts";
+import { appendRecalledMemory, shouldUseMemory } from "../agentDeskMemory/memoryPolicy.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -787,6 +789,7 @@ export interface RunExecutionServiceV2StartRootRunInput {
     OrchestrationV2ProviderThread | undefined,
     ProviderAdapter.ProviderAdapterError
   >;
+  readonly memorySourceText?: string;
   readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
@@ -841,6 +844,7 @@ export const layer: Layer.Layer<
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const providerEventIngestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const memory = yield* AgentDeskMemory.MemoryHooks;
     const backgroundCompactionEnabled = serverSettings.getSettings.pipe(
       Effect.map((settings) => settings.backgroundCompactionEnabled),
       Effect.orElseSucceed(() => true),
@@ -1427,6 +1431,13 @@ export const layer: Layer.Layer<
         if (responseStreamingMode === null) {
           return;
         }
+        const memoryTurn = {
+          projectId: input.appThread.projectId,
+          threadId: input.run.threadId,
+          messageId: input.message.messageId,
+          text: input.memorySourceText ?? input.message.text,
+        };
+        const memoryEligible = shouldUseMemory(input.message, input.resume === true);
         const terminalEvent = yield* Ref.make<ProviderTerminalEvent | null>(null);
         const latestTurnItemOrdinal = yield* Ref.make(input.providerTurnOrdinal * 100);
         const latestProviderThread = yield* Ref.make(input.providerThread);
@@ -1598,14 +1609,22 @@ export const layer: Layer.Layer<
           // as interrupted. The completed write refuses in the same transaction
           // as a stored Stop request, so a racing Stop stays authoritative.
           const handedOff = terminal.status === "interrupted" && (yield* workspaceHandedOff);
-          if (!handedOff || !(yield* writeTerminal({ ...terminal, status: "completed" }))) {
-            yield* writeTerminal(terminal);
-          }
+          const handedOffCommitted =
+            handedOff && (yield* writeTerminal({ ...terminal, status: "completed" }));
+          const terminalCommitted = handedOffCommitted || (yield* writeTerminal(terminal));
           if (isRunOwnedSubagentTerminalStatus(terminal.status) && !childTurnsContinue(terminal)) {
             yield* Ref.set(openRunOwnedSubagents, emptyOpenRunOwnedSubagentProjection());
             idleFlushClosed = true;
           }
           yield* Ref.set(rootRunFinalized, true);
+          if (
+            terminalCommitted &&
+            memoryEligible &&
+            terminal.status === "completed" &&
+            terminal.promptDropped !== true
+          ) {
+            yield* memory.store(memoryTurn).pipe(Effect.forkIn(scope));
+          }
         });
         // The stored rows of the work this run still tracks as open on the given threads.
         const loadTrackedWork = Effect.fn("RunExecutionService.loadTrackedWork")(function* (
@@ -2773,6 +2792,8 @@ export const layer: Layer.Layer<
                 mcpAppModelContext,
                 input.run.threadId,
               );
+              const recalled = memoryEligible ? yield* memory.recall(memoryTurn) : [];
+              const memoryText = appendRecalledMemory(input.message.text, recalled);
               // Ingestion can settle the run during the context read. A failed
               // ownership read fails the start below.
               const shouldStart =
@@ -2784,13 +2805,14 @@ export const layer: Layer.Layer<
               yield* Ref.update(latestProviderThread, (latest) =>
                 latest === input.providerThread ? providerThread : latest,
               );
-              return { providerEventFiber, appContext, providerThread, shouldStart };
+              return { providerEventFiber, appContext, providerThread, shouldStart, memoryText };
             }),
           (fiber, exit) =>
             Exit.isFailure(exit) || exit.value === null ? Fiber.interrupt(fiber) : Effect.void,
         );
         if (prepared === null) return;
-        const { providerEventFiber, appContext, providerThread, shouldStart } = prepared;
+        const { providerEventFiber, appContext, providerThread, shouldStart, memoryText } =
+          prepared;
         const turnInput = {
           appThread: input.appThread,
           threadId: input.run.threadId,
@@ -2808,7 +2830,7 @@ export const layer: Layer.Layer<
           attemptId: input.attemptId,
           rootNodeId: input.rootNode.id,
           providerThread,
-          message: input.message,
+          message: { ...input.message, text: memoryText },
           modelSelection: input.modelSelection,
           runtimePolicy: input.runtimePolicy,
           ...(appContext.length === 0 ? {} : { appContext }),

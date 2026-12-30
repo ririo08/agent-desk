@@ -1,4 +1,9 @@
 import {
+  AgentDeskMemoryAction,
+  AgentDeskMemoryError,
+  AgentDeskMemoryResult,
+} from "./agentDeskMemory.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -582,6 +587,7 @@ export const WS_METHODS = {
   providerMcpSignInStart: "provider.mcpSignIn.start",
   mcpGatewayServers: "mcpGateway.servers",
   mcpServerIcons: "mcpGateway.serverIcons",
+  agentDeskMemory: "agentDesk.memory",
   mcpGatewaySignInStart: "mcpGateway.signIn.start",
   mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
   mcpGatewaySignOut: "mcpGateway.signOut",
@@ -2060,6 +2066,12 @@ const WsMcpGatewayServersRpc = Rpc.make(WS_METHODS.mcpGatewayServers, {
   error: Schema.Union([ServerSettingsError, EnvironmentAuthorizationError]),
 });
 
+const WsAgentDeskMemoryRpc = Rpc.make(WS_METHODS.agentDeskMemory, {
+  payload: AgentDeskMemoryAction,
+  success: AgentDeskMemoryResult,
+  error: Schema.Union([AgentDeskMemoryError, EnvironmentAuthorizationError]),
+});
+
 const WsMcpServerIconsRpc = Rpc.make(WS_METHODS.mcpServerIcons, {
   payload: Schema.Struct({}),
   success: McpServerIcons,
@@ -3008,6 +3020,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderMcpSignInCompleteRpc,
   WsMcpGatewayServersRpc,
   WsMcpServerIconsRpc,
+  WsAgentDeskMemoryRpc,
   WsMcpGatewaySignInStartRpc,
   WsMcpGatewaySignInCompleteRpc,
   WsMcpGatewaySignOutRpc,

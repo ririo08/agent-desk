@@ -1613,6 +1613,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:agent-mcp-servers",
       tag: WS_METHODS.toolsAgentMcpServers,
     }),
+    agentDeskMemory: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:agent-desk-memory",
+      tag: WS_METHODS.agentDeskMemory,
+    }),
     mcpGatewaySignInStart: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:mcp-gateway-sign-in-start",
       tag: WS_METHODS.mcpGatewaySignInStart,
