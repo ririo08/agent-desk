@@ -1437,7 +1437,13 @@ export const layer: Layer.Layer<
           messageId: input.message.messageId,
           text: input.memorySourceText ?? input.message.text,
         };
-        const memoryEligible = shouldUseMemory(input.message, input.resume === true);
+        const memoryEligible =
+          shouldUseMemory(input.message, input.resume === true) &&
+          input.appThread.workflowRun === undefined &&
+          (input.appThread.linkOrigin === undefined || input.appThread.linkOrigin.adopted === true);
+        const captureMemoryAssistant =
+          memoryEligible && (yield* memory.captureAssistant(memoryTurn.projectId));
+        let memoryAssistantText = "";
         const terminalEvent = yield* Ref.make<ProviderTerminalEvent | null>(null);
         const latestTurnItemOrdinal = yield* Ref.make(input.providerTurnOrdinal * 100);
         const latestProviderThread = yield* Ref.make(input.providerThread);
@@ -1623,7 +1629,14 @@ export const layer: Layer.Layer<
             terminal.status === "completed" &&
             terminal.promptDropped !== true
           ) {
-            yield* memory.store(memoryTurn).pipe(Effect.forkIn(scope));
+            yield* memory
+              .store({
+                ...memoryTurn,
+                ...(captureMemoryAssistant && memoryAssistantText
+                  ? { assistantText: memoryAssistantText }
+                  : {}),
+              })
+              .pipe(Effect.forkIn(scope));
           }
         });
         // The stored rows of the work this run still tracks as open on the given threads.
@@ -2439,6 +2452,25 @@ export const layer: Layer.Layer<
               }),
             );
             reservedHeldTurnItemIds.add(event.turnItem.id);
+          }
+          if (captureMemoryAssistant && storedEventCount > 0) {
+            if (
+              event.type === "message.updated" &&
+              event.message.role === "assistant" &&
+              event.message.threadId === input.run.threadId &&
+              event.message.runId === input.run.id &&
+              !event.message.streaming
+            ) {
+              memoryAssistantText = event.message.text.slice(0, 3600);
+            } else if (
+              event.type === "turn_item.updated" &&
+              event.turnItem.type === "assistant_message" &&
+              event.turnItem.threadId === input.run.threadId &&
+              event.turnItem.runId === input.run.id &&
+              !event.turnItem.streaming
+            ) {
+              memoryAssistantText = event.turnItem.text.slice(0, 3600);
+            }
           }
           if (event.type === "provider_thread.updated") {
             if (event.providerThread.id === input.providerThread.id && storedEventCount > 0) {

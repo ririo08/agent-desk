@@ -1,4 +1,5 @@
 import * as AgentDeskMemory from "../agentDeskMemory/MemoryManager.ts";
+import * as MemoryRuntime from "../agentDeskMemory/MemoryRuntime.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -428,6 +429,7 @@ export const layerCore = Layer.mergeAll(
 );
 
 const layerLeaves = Layer.mergeAll(
+  MemoryRuntime.layer,
   ProviderAdapterRegistry.layerFromProviderInstanceRegistry,
   // The adapters' drivers take this same layer, so memoization shares one queue.
   ProviderContinuationRequests.layer,

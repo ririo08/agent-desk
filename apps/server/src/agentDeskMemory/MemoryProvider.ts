@@ -7,7 +7,16 @@ import type {
 export interface MemoryProvider {
   readonly recall: (scope: AgentDeskMemoryScope, query: string) => Promise<readonly string[]>;
   readonly list: (scope?: AgentDeskMemoryScope) => Promise<readonly AgentDeskMemoryRecord[]>;
-  readonly store: (scope: AgentDeskMemoryScope, content: string, id?: string) => Promise<void>;
+  readonly store: (
+    scope: AgentDeskMemoryScope,
+    content: string,
+    id?: string,
+    origin?: "User" | "Agent",
+  ) => Promise<void>;
   readonly update: (id: number, content: string) => Promise<void>;
   readonly remove: (id: number) => Promise<void>;
+  readonly fillMissingEmbeddings: () => Promise<{
+    readonly repaired: number;
+    readonly remaining: number;
+  }>;
 }

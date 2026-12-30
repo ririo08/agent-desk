@@ -159,10 +159,36 @@ export interface WindowsKillJob {
   readonly pids: () => ReadonlyArray<number>;
 }
 
-export function windowsKillJob(pid: number): WindowsKillJob | undefined {
+// JOBOBJECT_EXTENDED_LIMIT_INFORMATION on the supported 64-bit Windows hosts.
+// This extra limit is opt-in: coding agents can intentionally outlive their app, memory sidecars must not.
+function enableKillOnClose(job: bigint): boolean {
+  const { DataType, load } = loadFfi();
+  const limits = Buffer.alloc(144);
+  limits.writeUInt32LE(0x00002000, 16); // BasicLimitInformation.LimitFlags
+  return (
+    load({
+      library: KERNEL32,
+      funcName: "SetInformationJobObject",
+      retType: DataType.I32,
+      paramsType: [DataType.BigInt, DataType.U32, DataType.U8Array, DataType.U32],
+      paramsValue: [job, 9, limits, limits.length], // JobObjectExtendedLimitInformation
+    }) !== 0
+  );
+}
+
+export function windowsKillJob(
+  pid: number,
+  options?: { readonly killOnClose?: boolean },
+): WindowsKillJob | undefined {
   try {
     const job = call("CreateJobObjectW", [0n, 0n], true) as bigint;
     if (job === 0n) return undefined;
+    // Keep graceful explicit termination available even if an OS policy refuses the optional limit.
+    if (options?.killOnClose) {
+      try {
+        enableKillOnClose(job);
+      } catch {}
+    }
     let ended = false;
     const add = (root: number) => {
       if (ended) return false;

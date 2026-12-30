@@ -190,6 +190,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
           settings={settings.agentDeskMemory}
           projectId={projects[0]?.id}
           canEditSettings={canEdit && !isManagedSettingPath(policy, "agentDeskMemory")}
+          canEditProjectMemory={canChange && !isManagedSettingPath(policy, "agentDeskMemory")}
           canManage={canChange}
         />
       ) : null}

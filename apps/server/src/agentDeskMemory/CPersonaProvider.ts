@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- local sidecar process and its isolated storage directory.
 import * as NodePath from "node:path";
-import * as NodeFs from "node:fs/promises";
+import * as NodeFSP from "node:fs/promises";
 import * as Effect from "effect/Effect";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   AgentDeskMemoryError,
-  type AgentDeskMemorySettings,
   type AgentDeskMemoryScope,
   type AgentDeskMemoryRecord,
 } from "@t3tools/contracts/agentDeskMemory";
@@ -22,10 +22,21 @@ function object(value: unknown): RecordValue {
 }
 type Call = (tool: string, args: RecordValue) => Promise<RecordValue>;
 
-function environment(directory: string, settings: AgentDeskMemorySettings): NodeJS.ProcessEnv {
+function environment(
+  directory: string,
+  embeddingUrl: string | undefined,
+  hostEnvironment: NodeJS.ProcessEnv,
+  setup: boolean,
+): NodeJS.ProcessEnv {
   const allowed =
     /^(?:PATH|HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|USER|USERNAME|SYSTEMROOT|WINDIR|SYSTEMDRIVE|TEMP|TMP|TMPDIR|LOCALAPPDATA|APPDATA|LANG|LC_.*|PATHEXT)$/i;
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => allowed.test(key)));
+  const installNetwork =
+    /^(?:HTTPS?_PROXY|ALL_PROXY|NO_PROXY|SSL_CERT_FILE|SSL_CERT_DIR|REQUESTS_CA_BUNDLE|CURL_CA_BUNDLE)$/i;
+  const env = Object.fromEntries(
+    Object.entries(hostEnvironment).filter(
+      ([key]) => allowed.test(key) || (setup && installNetwork.test(key)),
+    ),
+  );
   return {
     ...env,
     UV_CACHE_DIR: NodePath.join(directory, "uv-cache"),
@@ -33,27 +44,33 @@ function environment(directory: string, settings: AgentDeskMemorySettings): Node
     UV_TOOL_DIR: NodePath.join(directory, "tools"),
     UV_NO_CONFIG: "1",
     UV_NO_PROGRESS: "1",
+    UV_NO_TELEMETRY: "1",
     CPERSONA_DB_PATH: NodePath.join(directory, "cpersona.sqlite"),
     CPERSONA_TRANSPORT: "stdio",
     CPERSONA_UPDATE_CHECK: "false",
     CPERSONA_RECALL_LOG: "false",
-    CPERSONA_EMBEDDING_MODE: settings.embedding === "local" ? "http" : "none",
-    CPERSONA_EMBEDDING_URL: "http://127.0.0.1:8401/embed",
+    CPERSONA_EMBEDDING_MODE: embeddingUrl === undefined ? "none" : "http",
+    ...(embeddingUrl === undefined ? {} : { CPERSONA_EMBEDDING_URL: embeddingUrl }),
     CPERSONA_EMBEDDING_MODEL: "bge-m3",
-    NO_PROXY: "127.0.0.1,localhost",
+    CPERSONA_EMBEDDING_MODEL_MODE: "reject",
+    NO_PROXY: setup
+      ? [env.NO_PROXY ?? env.no_proxy, "127.0.0.1,localhost"].filter(Boolean).join(",")
+      : "127.0.0.1,localhost",
   };
 }
 
-export function withCPersona<A>(
+export const withCPersona = Effect.fn("CPersonaProvider.withCPersona")(function* <A>(
   stateDir: string,
-  settings: AgentDeskMemorySettings,
   setup: boolean,
   use: (provider: MemoryProvider) => Promise<A>,
-): Effect.Effect<A, AgentDeskMemoryError> {
-  return Effect.tryPromise({
+  options?: { readonly embeddingUrl?: string; readonly timeoutMs?: number },
+) {
+  const platform = yield* HostProcess.Platform;
+  const hostEnvironment = yield* HostProcess.Environment;
+  return yield* Effect.tryPromise({
     try: async (signal) => {
       const directory = NodePath.join(stateDir, "agent-desk-memory");
-      await NodeFs.mkdir(directory, { recursive: true, mode: 0o700 });
+      await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
       if (signal.aborted) throw new Error("Memory operation cancelled.");
       // Fixed executable and arguments only. No tool-supplied command or environment, no shell.
       const args = [
@@ -63,25 +80,24 @@ export function withCPersona<A>(
         `cpersona==${MEMORY_VERSION}`,
         "cpersona",
       ];
-      const options = {
+      const spawnOptions = {
         cwd: directory,
-        env: environment(directory, settings),
+        env: environment(directory, options?.embeddingUrl, hostEnvironment, setup),
         windowsHide: true,
         shell: false,
       };
       const child =
-        process.platform === "win32"
-          ? SpawnWorker.spawnPiped("uvx", args, options)
+        platform === "win32"
+          ? SpawnWorker.spawnPiped("uvx", args, spawnOptions)
           : LaunchedChild.spawnNative("uvx", args, {
-              ...options,
+              ...spawnOptions,
               detached: true,
               stdio: ["pipe", "pipe", "ignore"],
             });
       child.stderr?.resume();
-      const connection = connectStdio(child, () => {});
+      const connection = connectStdio(child, () => {}, { killOnClose: true });
       const close = () => connection.close();
       signal.addEventListener("abort", close, { once: true });
-      const timer = setTimeout(close, setup ? 120_000 : 8_000);
       let next = 1;
       try {
         await connection.initialize({
@@ -119,7 +135,6 @@ export function withCPersona<A>(
         };
         return await use(providerFromCall(call));
       } finally {
-        clearTimeout(timer);
         signal.removeEventListener("abort", close);
         close();
       }
@@ -130,8 +145,14 @@ export function withCPersona<A>(
           ? "Could not set up CPersona. Install uv (uvx on PATH), then try again."
           : "Memory unavailable. Check local setup and embedding service, or turn Memory off.",
       }),
-  });
-}
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: `${options?.timeoutMs ?? (setup ? 120_000 : 5_000)} millis`,
+      orElse: () =>
+        Effect.fail(new AgentDeskMemoryError({ message: "Memory operation timed out." })),
+    }),
+  );
+});
 
 async function recallScope(call: Call, scope: AgentDeskMemoryScope, query: string) {
   const args = scopeArguments(scope);
@@ -190,12 +211,15 @@ export function providerFromCall(call: Call): MemoryProvider {
   return {
     recall: (scope, query) => recallScope(call, scope, query),
     list: (scope) => list(call, scope),
-    store: async (scope, content, id) => {
+    store: async (scope, content, id, origin = "User") => {
       await call("store", {
         ...scopeArguments(scope),
         ...(id === undefined ? {} : { id }),
         content,
-        source: { type: "User", id: "agent-desk-user" },
+        source: {
+          type: origin,
+          id: origin === "User" ? "agent-desk-user" : "agent-desk-extractor",
+        },
       });
     },
     update: async (id, content) => {
@@ -203,6 +227,22 @@ export function providerFromCall(call: Call): MemoryProvider {
     },
     remove: async (id) => {
       await call("delete_memory", { agent_id: MEMORY_AGENT, memory_id: id });
+    },
+    fillMissingEmbeddings: async () => {
+      const check = (fix: boolean) =>
+        call("check_health", { agent_id: MEMORY_AGENT, checks: ["null_embedding"], fix });
+      const repair = await check(true);
+      const verified = await check(false);
+      const count = (data: RecordValue, key: string) =>
+        Array.isArray(data.issues)
+          ? data.issues.reduce((sum: number, value: unknown) => {
+              const issue = object(value);
+              return issue.type === "null_embedding" && typeof issue[key] === "number"
+                ? sum + issue[key]
+                : sum;
+            }, 0)
+          : 0;
+      return { repaired: count(repair, "re_embedded"), remaining: count(verified, "count") };
     },
   };
 }

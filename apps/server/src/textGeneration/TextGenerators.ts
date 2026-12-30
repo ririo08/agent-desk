@@ -1,3 +1,9 @@
+import {
+  AgentDeskExtractedNotes,
+  type AgentDeskMemoryExtractor,
+} from "@t3tools/contracts/agentDeskMemory";
+import { extractJsonObject } from "@t3tools/shared/schemaJson";
+import * as Schema from "effect/Schema";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
@@ -35,6 +41,11 @@ export class TextGenerators extends Context.Service<
     readonly runner: (
       id: ProviderInstanceId,
     ) => Effect.Effect<TextGenerationOperations.Runner | undefined>;
+    /** Explicitly selected, no fallback to a different model API. */
+    readonly extractMemory?: (
+      selection: AgentDeskMemoryExtractor,
+      prompt: string,
+    ) => Effect.Effect<AgentDeskExtractedNotes, TextGenerationError>;
     readonly listModels: (
       input: ListTextGeneratorModelsInput,
     ) => Effect.Effect<ListTextGeneratorModelsResult, TextGeneratorError>;
@@ -125,6 +136,53 @@ export const make = Effect.gen(function* () {
     return TextGenerationOperations.withoutInvestigation(label, runnerFor(config));
   });
 
+  const extractMemory = Effect.fn("TextGenerators.extractMemory")(function* (
+    selection: AgentDeskMemoryExtractor,
+    prompt: string,
+  ) {
+    const config = yield* readConfig(selection.instanceId).pipe(
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (!config?.enabled || config.baseUrl !== selection.baseUrl || allowListed) {
+      return yield* new TextGenerationError({
+        operation: "extractAgentDeskMemory",
+        detail: "The selected memory extraction model is unavailable or its endpoint changed.",
+      });
+    }
+    const connection = yield* connect(config).pipe(
+      Effect.mapError(
+        () =>
+          new TextGenerationError({
+            operation: "extractAgentDeskMemory",
+            detail: "Could not connect to the selected memory extraction model.",
+          }),
+      ),
+    );
+    const text = yield* TEXT_GENERATOR_DRIVERS[config.kind]
+      .generate(connection, selection.model, prompt)
+      .pipe(
+        Effect.provideService(HttpClient.HttpClient, http),
+        Effect.mapError(
+          () =>
+            new TextGenerationError({
+              operation: "extractAgentDeskMemory",
+              detail: "Memory extraction request failed.",
+            }),
+        ),
+      );
+    return yield* Schema.decodeEffect(Schema.fromJsonString(AgentDeskExtractedNotes))(
+      extractJsonObject(text),
+    ).pipe(
+      Effect.mapError(
+        () =>
+          new TextGenerationError({
+            operation: "extractAgentDeskMemory",
+            detail: "Memory extraction returned an invalid result.",
+          }),
+      ),
+    );
+  });
+
   const listModels = Effect.fn("TextGenerators.listModels")(
     function* (input: ListTextGeneratorModelsInput) {
       if (allowListed) {
@@ -192,7 +250,7 @@ export const make = Effect.gen(function* () {
     Effect.mapError((error) => new TextGeneratorError({ detail: error.detail })),
   );
 
-  return TextGenerators.of({ runner, listModels });
+  return TextGenerators.of({ runner, listModels, extractMemory });
 });
 
 export const layer = Layer.effect(TextGenerators, make).pipe(
