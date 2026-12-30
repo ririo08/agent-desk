@@ -4,6 +4,7 @@ import {
   type AgentDeskMemoryAction,
   type AgentDeskMemoryScope,
   type AgentDeskMemorySettings,
+  type AgentDeskMemoryExtractor,
   type AgentDeskMemoryRecord,
   type AgentDeskEmbeddingStatus,
 } from "@t3tools/contracts/agentDeskMemory";
@@ -54,6 +55,14 @@ function scopes(turn: Turn, settings: AgentDeskMemorySettings): AgentDeskMemoryS
 const active = (settings: AgentDeskMemorySettings, projectId: string) =>
   settings.enabled && !settings.excludedProjects?.includes(projectId);
 
+const sameExtractor = (
+  current: AgentDeskMemoryExtractor | null | undefined,
+  selected: AgentDeskMemoryExtractor,
+) =>
+  current?.instanceId === selected.instanceId &&
+  current.model === selected.model &&
+  current.baseUrl === selected.baseUrl;
+
 export const layer = Layer.effect(
   MemoryHooks,
   Effect.gen(function* () {
@@ -90,7 +99,7 @@ export const layer = Layer.effect(
                 origin === "explicit" ? "User" : "Agent",
               );
           },
-          { ...(embeddingUrl === undefined ? {} : { embeddingUrl }) },
+          embeddingUrl === undefined ? {} : { embeddingUrl },
         )
         .pipe(Effect.tapError(() => Effect.sync(() => runtime.mark("unavailable"))));
     });
@@ -178,7 +187,7 @@ export const layer = Layer.effect(
           if (
             !active(beforeExtraction, turn.projectId) ||
             !beforeExtraction.autoStore ||
-            JSON.stringify(beforeExtraction.extractor) !== JSON.stringify(value.extractor)
+            !sameExtractor(beforeExtraction.extractor, value.extractor)
           )
             return;
           const extracted = yield* generators.extractMemory(value.extractor, prompt).pipe(
@@ -200,7 +209,7 @@ export const layer = Layer.effect(
           if (
             !active(latest, turn.projectId) ||
             !latest.autoStore ||
-            JSON.stringify(latest.extractor) !== JSON.stringify(value.extractor)
+            !sameExtractor(latest.extractor, value.extractor)
           )
             return;
           const explicitContent = new Set(explicit.map((note) => note.content));

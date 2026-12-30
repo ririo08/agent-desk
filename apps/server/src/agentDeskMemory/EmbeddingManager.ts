@@ -6,6 +6,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 import * as NodePath from "node:path";
+import * as NodePerfHooks from "node:perf_hooks";
 import * as NodeTimersPromises from "node:timers/promises";
 
 export const CEMBEDDING_VERSION = "0.10.1";
@@ -305,6 +306,7 @@ async function downloadModelFile(
   for (let redirect = 0; redirect < 6; redirect++) {
     signal.throwIfAborted();
     if (!allowedDownload(url)) throw new Error("Unexpected model download host.");
+    // oxlint-disable-next-line effecttsgo/global-fetch -- Promise-based OS sidecar downloader owns this streamed response and its cancellation; redirects and pinned-byte hashing are handled explicitly below.
     response = await fetch(url, { signal, redirect: "manual" });
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
@@ -838,7 +840,7 @@ export function createEmbeddingManager(
           backend = undefined;
           if (!stopping && (outcome.error || outcome.code !== 0)) {
             failure = "Local embedding stopped unexpectedly. Retry or run setup again.";
-            retryAfter = Date.now() + RETRY_DELAY;
+            retryAfter = NodePerfHooks.performance.now() + RETRY_DELAY;
           }
           // Resident service can exit normally after 30 minutes of inactivity.
           await stopBackend(owned);
@@ -925,7 +927,7 @@ export function createEmbeddingManager(
         return Promise.reject(new Error("Local embedding startup is in progress."));
       return external ? waitFor(operation.promise, external) : operation.promise;
     }
-    if (kind === "start" && Date.now() < retryAfter)
+    if (kind === "start" && NodePerfHooks.performance.now() < retryAfter)
       return Promise.reject(new Error("Local embedding restart is cooling down."));
     const controller = new AbortController();
     const timeout = AbortSignal.timeout(kind === "setup" ? INSTALL_TIMEOUT : START_TIMEOUT);
@@ -949,9 +951,9 @@ export function createEmbeddingManager(
                   error.message.startsWith("Could not install"))
               ? error.message
               : "Local embedding unavailable. Check setup or retry.";
-          retryAfter = Date.now() + RETRY_DELAY;
+          retryAfter = NodePerfHooks.performance.now() + RETRY_DELAY;
         }
-        throw new Error(failure ?? "Local embedding operation cancelled.");
+        throw new Error(failure ?? "Local embedding operation cancelled.", { cause: error });
       } finally {
         if (operation?.controller === controller) operation = undefined;
         detail = null;

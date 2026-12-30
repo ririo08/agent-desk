@@ -281,3 +281,45 @@ it.effect.each([
     expect(sentModel).toBe(expected);
   }),
 );
+
+it.effect("memory extraction uses only the selected endpoint and validates bounded notes", () =>
+  Effect.gen(function* () {
+    const upstream = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        choices: [{ message: { content: '{"notes":[{"scope":"project","content":"Use Bun."}]}' } }],
+      }),
+    );
+    const generators = yield* TextGenerators.TextGenerators.pipe(
+      Effect.provide(layer({ apiKey: "secret" })),
+    );
+    const selection = { instanceId: ID, model: "some/model", baseUrl: "https://api.test/v1" };
+    const extract = (selected: typeof selection = selection) =>
+      generators.extractMemory!(selected, "Extract durable information.").pipe(
+        Effect.provideService(FetchHttpClient.Fetch, upstream),
+      );
+    expect(yield* extract()).toEqual({ notes: [{ scope: "project", content: "Use Bun." }] });
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(
+      yield* Effect.flip(extract({ ...selection, baseUrl: "https://different.test/v1" })),
+    ).toMatchObject({
+      detail: expect.stringContaining("endpoint changed"),
+    });
+    expect(upstream).toHaveBeenCalledTimes(1);
+    upstream.mockResolvedValueOnce(
+      Response.json({ choices: [{ message: { content: "x".repeat(20_001) } }] }),
+    );
+    expect(yield* Effect.flip(extract())).toMatchObject({
+      detail: expect.stringContaining("size limit"),
+    });
+    upstream.mockResolvedValueOnce(
+      Response.json({
+        choices: [
+          { message: { content: '{"notes":[{"scope":"global","content":"Not allowed."}]}' } },
+        ],
+      }),
+    );
+    expect(yield* Effect.flip(extract())).toMatchObject({
+      detail: expect.stringContaining("invalid result"),
+    });
+  }),
+);

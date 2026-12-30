@@ -52,6 +52,10 @@ export class TextGenerators extends Context.Service<
   }
 >()("t3/textGeneration/TextGenerators") {}
 
+const decodeAgentDeskExtractedNotes = Schema.decodeEffect(
+  Schema.fromJsonString(AgentDeskExtractedNotes),
+);
+
 interface CachedModels {
   readonly config: TextGeneratorConfig;
   readonly models: ReadonlyArray<TextGeneratorModel>;
@@ -151,10 +155,11 @@ export const make = Effect.gen(function* () {
     }
     const connection = yield* connect(config).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new TextGenerationError({
             operation: "extractAgentDeskMemory",
             detail: "Could not connect to the selected memory extraction model.",
+            cause,
           }),
       ),
     );
@@ -163,21 +168,27 @@ export const make = Effect.gen(function* () {
       .pipe(
         Effect.provideService(HttpClient.HttpClient, http),
         Effect.mapError(
-          () =>
+          (cause) =>
             new TextGenerationError({
               operation: "extractAgentDeskMemory",
               detail: "Memory extraction request failed.",
+              cause,
             }),
         ),
       );
-    return yield* Schema.decodeEffect(Schema.fromJsonString(AgentDeskExtractedNotes))(
-      extractJsonObject(text),
-    ).pipe(
+    if (text.length > 20_000) {
+      return yield* new TextGenerationError({
+        operation: "extractAgentDeskMemory",
+        detail: "Memory extraction response exceeded its size limit.",
+      });
+    }
+    return yield* decodeAgentDeskExtractedNotes(extractJsonObject(text)).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new TextGenerationError({
             operation: "extractAgentDeskMemory",
             detail: "Memory extraction returned an invalid result.",
+            cause,
           }),
       ),
     );

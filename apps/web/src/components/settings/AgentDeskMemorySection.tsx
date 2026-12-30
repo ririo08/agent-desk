@@ -126,6 +126,7 @@ export function AgentDeskMemorySection({
     activeAction === "embeddingSetup" ||
     activeAction === "embeddingStart" ||
     activeAction === "rebuild";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep the mounted settings panel in sync with the running server-side operation via polling; abort requests and clear the timer on unmount.
   useEffect(() => {
     if (!canOperate) return;
     const controller = new AbortController();
