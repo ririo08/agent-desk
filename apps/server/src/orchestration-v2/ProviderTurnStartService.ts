@@ -3483,7 +3483,9 @@ export const layer: Layer.Layer<
           const prompted = context !== "" || missedAttachments.length > 0;
           // A resume that must be prompted still needs a request, or the agent has nothing to do.
           const requestText =
-            turnInput.resume && prompted && userText === "" ? RESUME_PROMPT : userText;
+            turnInput.resume && prompted && userText === ""
+              ? RESUME_PROMPT
+              : turnInput.message.text;
           const text = slashCommand ? userText : withInlineContext(context, requestText);
           let offerRecorded = false;
           const onPromptOffer = Effect.suspend(() => {
@@ -3786,6 +3788,7 @@ export const layer: Layer.Layer<
             }),
           ),
         loadUnsettledWork: runControls.loadUnsettledWork,
+        memorySourceText: message.text,
         message: {
           messageId: message.id,
           text: userText,

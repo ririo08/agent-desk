@@ -1,3 +1,5 @@
+import * as AgentDeskMemory from "./agentDeskMemory/MemoryManager.ts";
+import { DEFAULT_AGENT_DESK_MEMORY } from "@t3tools/contracts/agentDeskMemory";
 import {
   AcpRegistryOperationError,
   type AcpRegistryDisableProviderInput,
@@ -4234,6 +4236,17 @@ const layerWsRpc = (
           [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
           [WS_METHODS.mcpGatewayServers]: (input) => mcpSignIn.gatewayServers(input),
           [WS_METHODS.mcpServerIcons]: () => mcpSignIn.serverIcons,
+          [WS_METHODS.agentDeskMemory]: (input) =>
+            serverSettings.getSettings.pipe(
+              Effect.mapError(AgentDeskMemory.settingsError),
+              Effect.flatMap((settings) =>
+                AgentDeskMemory.manage(
+                  config.stateDir,
+                  settings.agentDeskMemory ?? DEFAULT_AGENT_DESK_MEMORY,
+                  input,
+                ),
+              ),
+            ),
           [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
           [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
           [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),

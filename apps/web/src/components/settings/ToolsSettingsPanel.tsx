@@ -1,3 +1,4 @@
+import { AgentDeskMemorySection } from "./AgentDeskMemorySection";
 import {
   mcpServerTransportSummary,
   suggestMcpServerName,
@@ -182,6 +183,17 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
 
   return (
     <SettingsPageContainer>
+      {settings && canManage && (!projectScoped || projects.length === 1) ? (
+        <AgentDeskMemorySection
+          key={projects[0]?.id ?? "global"}
+          environmentId={environmentId}
+          settings={settings.agentDeskMemory}
+          projectId={projects[0]?.id}
+          canEditSettings={canEdit && !isManagedSettingPath(policy, "agentDeskMemory")}
+          canEditProjectMemory={canChange && !isManagedSettingPath(policy, "agentDeskMemory")}
+          canManage={canChange}
+        />
+      ) : null}
       {canManage && settings && failures.length > 0 ? (
         <SettingsSection id="mcp-failures" title={gt`Needs attention`}>
           {failures.map((failure) => {

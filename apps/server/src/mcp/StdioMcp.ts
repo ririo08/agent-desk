@@ -51,13 +51,14 @@ const pageKey = (message: Message) => JSON.stringify([message.method, message.pa
 export function connectStdio(
   child: ReturnType<LaunchedChild.Spawn | typeof SpawnWorker.spawnPiped>,
   push: (message: Message) => void,
+  options?: { readonly killOnClose?: boolean },
 ) {
   const pending = new Map<Message["id"], ReturnType<typeof Promise.withResolvers<Message>>>();
   let closed = false;
   let job: WindowsKillJob | undefined;
   if ("killsTree" in child) {
     child.once("spawn", () => {
-      if (child.pid) job = windowsKillJob(child.pid);
+      if (child.pid) job = windowsKillJob(child.pid, options);
       if (closed) job?.stop();
     });
   }
