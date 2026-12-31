@@ -1,11 +1,23 @@
 import * as Schema from "effect/Schema";
-import { ProviderInstanceId } from "./providerInstance.ts";
+import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
-export const AgentDeskMemoryExtractor = Schema.Struct({
+export const AgentDeskMemoryApiExtractor = Schema.Struct({
   instanceId: ProviderInstanceId,
   model: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
   baseUrl: Schema.String,
 });
+export type AgentDeskMemoryApiExtractor = typeof AgentDeskMemoryApiExtractor.Type;
+export const AgentDeskMemoryAgentExtractor = Schema.Struct({
+  kind: Schema.Literal("agent"),
+  instanceId: ProviderInstanceId,
+  driver: ProviderDriverKind,
+  model: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+});
+export type AgentDeskMemoryAgentExtractor = typeof AgentDeskMemoryAgentExtractor.Type;
+export const AgentDeskMemoryExtractor = Schema.Union([
+  AgentDeskMemoryAgentExtractor,
+  AgentDeskMemoryApiExtractor,
+]);
 export type AgentDeskMemoryExtractor = typeof AgentDeskMemoryExtractor.Type;
 export const AgentDeskExtractedNotes = Schema.Struct({
   notes: Schema.Array(

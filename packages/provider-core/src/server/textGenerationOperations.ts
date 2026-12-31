@@ -2,6 +2,7 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { AgentDeskExtractedNotes } from "@t3tools/contracts/agentDeskMemory";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -247,7 +248,20 @@ export function fromRunner(
     });
   });
 
+  const extractAgentDeskMemory: NonNullable<ProviderTextGeneration["extractAgentDeskMemory"]> =
+    Effect.fn(`${name}.extractAgentDeskMemory`)(function* (input) {
+      return yield* run({
+        operation: "extractAgentDeskMemory",
+        cwd: input.cwd,
+        prompt: input.prompt,
+        outputSchema: AgentDeskExtractedNotes,
+        modelSelection: input.modelSelection,
+        responseTimeout: "25 seconds",
+      });
+    });
+
   return {
+    extractAgentDeskMemory,
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

@@ -207,6 +207,18 @@ export const makeLazyProviderTextGeneration = Effect.fn("ProviderTextGeneration.
       );
 
     return {
+      extractAgentDeskMemory: (input) =>
+        Effect.flatMap(
+          resolve("extractAgentDeskMemory"),
+          (service) =>
+            service.extractAgentDeskMemory?.(input) ??
+            Effect.fail(
+              new TextGenerationError({
+                operation: "extractAgentDeskMemory",
+                detail: "The selected agent does not support memory extraction.",
+              }),
+            ),
+        ),
       generateTranscriptionPostProcessing: (input) =>
         Effect.flatMap(resolve("generateTranscriptionPostProcessing"), (service) =>
           service.generateTranscriptionPostProcessing(input),

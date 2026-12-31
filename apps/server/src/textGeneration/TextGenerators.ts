@@ -1,6 +1,6 @@
 import {
   AgentDeskExtractedNotes,
-  type AgentDeskMemoryExtractor,
+  type AgentDeskMemoryApiExtractor,
 } from "@t3tools/contracts/agentDeskMemory";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
@@ -43,7 +43,7 @@ export class TextGenerators extends Context.Service<
     ) => Effect.Effect<TextGenerationOperations.Runner | undefined>;
     /** Explicitly selected, no fallback to a different model API. */
     readonly extractMemory?: (
-      selection: AgentDeskMemoryExtractor,
+      selection: AgentDeskMemoryApiExtractor,
       prompt: string,
     ) => Effect.Effect<AgentDeskExtractedNotes, TextGenerationError>;
     readonly listModels: (
@@ -141,7 +141,7 @@ export const make = Effect.gen(function* () {
   });
 
   const extractMemory = Effect.fn("TextGenerators.extractMemory")(function* (
-    selection: AgentDeskMemoryExtractor,
+    selection: AgentDeskMemoryApiExtractor,
     prompt: string,
   ) {
     const config = yield* readConfig(selection.instanceId).pipe(
