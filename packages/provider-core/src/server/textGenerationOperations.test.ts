@@ -1,3 +1,4 @@
+import { it as effectIt } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
@@ -41,26 +42,26 @@ describe("generateTranscriptionPostProcessing", () => {
 });
 
 describe("extractAgentDeskMemory", () => {
-  it("uses the exact model and structured notes without investigation", async () => {
-    const instanceId = ProviderInstanceId.make("codex");
-    const textGeneration = fromRunner("test", (request) => {
-      expect(request.operation).toBe("extractAgentDeskMemory");
-      expect(request.modelSelection).toEqual({ instanceId, model: "chosen" });
-      expect(request.investigate).toBeUndefined();
-      return decodeJsonReply(
-        request,
-        "test",
-        '{"notes":[{"scope":"project","content":"Use Bun."}]}',
-      );
-    });
-    expect(
-      await Effect.runPromise(
-        textGeneration.extractAgentDeskMemory!({
+  effectIt.effect("uses the exact model and structured notes without investigation", () =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("codex");
+      const textGeneration = fromRunner("test", (request) => {
+        expect(request.operation).toBe("extractAgentDeskMemory");
+        expect(request.modelSelection).toEqual({ instanceId, model: "chosen" });
+        expect(request.investigate).toBeUndefined();
+        return decodeJsonReply(
+          request,
+          "test",
+          '{"notes":[{"scope":"project","content":"Use Bun."}]}',
+        );
+      });
+      expect(
+        yield* textGeneration.extractAgentDeskMemory!({
           cwd: "/isolated",
           prompt: "Return only JSON.",
           modelSelection: { instanceId, model: "chosen" },
         }),
-      ),
-    ).toEqual({ notes: [{ scope: "project", content: "Use Bun." }] });
-  });
+      ).toEqual({ notes: [{ scope: "project", content: "Use Bun." }] });
+    }),
+  );
 });
