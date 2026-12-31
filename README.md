@@ -1,10 +1,22 @@
 # Agent Desk
 
+> [!NOTE]
+> Agent Desk's fork-specific changes are vibe-coded with AI assistance.
+
 Agent Desk is an unofficial, MIT-licensed fork of [T3 Code](https://github.com/pingdotgg/t3code) for
 running coding agents on your own machine. It is unaffiliated with T3 Tools.
 
 Use one interface for local coding agents, project history, terminals, diffs, and Git worktrees.
 Connect from another device with a direct LAN or Tailscale pairing link.
+
+## Memory (experimental)
+
+Agent Desk adds optional local memory powered by [CPersona](https://github.com/Cloto-dev/CPersona).
+Share relevant context across coding agents in the same environment, with global, project, and thread
+scopes, automatic recall and opt-in storage, and optional local semantic search using CEmbedding
+and BGE-M3. Memory is off by default and can be managed in **Settings → Tools → Memory**.
+
+See [Agent Desk Memory](./docs/user/agent-desk-memory.md) for setup and privacy details.
 
 ## Install
 
