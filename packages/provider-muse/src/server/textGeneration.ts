@@ -1,3 +1,4 @@
+import { AgentDeskExtractedNotes } from "@t3tools/contracts/agentDeskMemory";
 import { TextGenerationError } from "@t3tools/contracts/git";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
@@ -398,9 +399,19 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
         modelSelection: input.modelSelection,
       });
     });
+  const extractAgentDeskMemory: NonNullable<ProviderTextGeneration["extractAgentDeskMemory"]> =
+    Effect.fn("MuseTextGeneration.extractAgentDeskMemory")(function* (input) {
+      return yield* runMuseJson({
+        operation: "extractAgentDeskMemory",
+        prompt: input.prompt,
+        outputSchema: AgentDeskExtractedNotes,
+        modelSelection: input.modelSelection,
+      });
+    });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
   return {
+    extractAgentDeskMemory,
     generateCommitMessage,
     generatePrContent,
     generateBranchName,

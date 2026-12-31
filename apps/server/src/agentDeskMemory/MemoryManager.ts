@@ -15,6 +15,7 @@ import * as Option from "effect/Option";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGenerators from "../textGeneration/TextGenerators.ts";
+import { AgentMemoryExtractor } from "./AgentMemoryExtractor.ts";
 import { withCPersona } from "./CPersonaProvider.ts";
 import { buildExtractionPrompt, filterExtractedNotes } from "./MemoryExtractor.ts";
 import { embeddingError, embeddingStatus, MemoryRuntime } from "./MemoryRuntime.ts";
@@ -61,7 +62,9 @@ const sameExtractor = (
 ) =>
   current?.instanceId === selected.instanceId &&
   current.model === selected.model &&
-  current.baseUrl === selected.baseUrl;
+  ("kind" in selected
+    ? "kind" in current && current.driver === selected.driver
+    : "baseUrl" in current && current.baseUrl === selected.baseUrl);
 
 export const layer = Layer.effect(
   MemoryHooks,
@@ -73,6 +76,7 @@ export const layer = Layer.effect(
     const generators = Option.getOrUndefined(
       yield* Effect.serviceOption(TextGenerators.TextGenerators),
     );
+    const agents = yield* AgentMemoryExtractor;
     // Read current settings on each operation. A disabled project or feature neither reads nor writes memory.
     const settings = serverSettings.getSettings.pipe(
       Effect.map((value) => value.agentDeskMemory ?? DEFAULT_AGENT_DESK_MEMORY),
@@ -111,7 +115,9 @@ export const layer = Layer.effect(
             active(value, projectId) &&
             value.autoStore &&
             value.extractor != null &&
-            generators?.extractMemory !== undefined
+            ("kind" in value.extractor
+              ? agents.extract !== undefined
+              : generators?.extractMemory !== undefined)
           );
         },
         Effect.orElseSucceed(() => false),
@@ -179,10 +185,16 @@ export const layer = Layer.effect(
           // Persist explicit user decisions immediately, before any additional model request.
           if (explicit.length > 0) yield* persistNotes(turn, value, explicit, "explicit");
           const prompt =
-            value.extractor && generators?.extractMemory && turn.assistantText !== undefined
+            value.extractor && turn.assistantText !== undefined
               ? buildExtractionPrompt(turn.text, turn.assistantText)
               : undefined;
-          if (!prompt || !value.extractor || !generators?.extractMemory) return;
+          if (!prompt || !value.extractor) return;
+          const selected = value.extractor;
+          const extract =
+            "kind" in selected
+              ? agents.extract?.(selected, turn.projectId, prompt)
+              : generators?.extractMemory?.(selected, prompt);
+          if (extract === undefined) return;
           const beforeExtraction = yield* settings;
           if (
             !active(beforeExtraction, turn.projectId) ||
@@ -190,7 +202,7 @@ export const layer = Layer.effect(
             !sameExtractor(beforeExtraction.extractor, value.extractor)
           )
             return;
-          const extracted = yield* generators.extractMemory(value.extractor, prompt).pipe(
+          const extracted = yield* extract.pipe(
             Effect.timeoutOrElse({
               duration: "25 seconds",
               orElse: () =>

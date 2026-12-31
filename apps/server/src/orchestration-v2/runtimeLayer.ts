@@ -1,3 +1,4 @@
+import * as AgentMemoryExtractor from "../agentDeskMemory/AgentMemoryExtractor.ts";
 import * as AgentDeskMemory from "../agentDeskMemory/MemoryManager.ts";
 import * as MemoryRuntime from "../agentDeskMemory/MemoryRuntime.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
@@ -173,7 +174,7 @@ const layerRunExecutionServiceProvided = RunExecutionService.layer.pipe(
   Layer.provide(
     Layer.mergeAll(
       DelegateLaunches.layer,
-      AgentDeskMemory.layer,
+      AgentDeskMemory.layer.pipe(Layer.provide(AgentMemoryExtractor.layer)),
       McpAppModelContext.layer,
       PreviewAgentActivity.layer,
       layerCheckpointServiceProvided,

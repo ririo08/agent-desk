@@ -1,3 +1,4 @@
+import type { AgentDeskExtractedNotes } from "@t3tools/contracts/agentDeskMemory";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { TextGenerationError } from "@t3tools/contracts/git";
@@ -122,6 +123,12 @@ export interface TranscriptionPostProcessingResult {
 }
 
 export interface ProviderTextGeneration {
+  readonly extractAgentDeskMemory?: (input: {
+    cwd: string;
+    prompt: string;
+    modelSelection: ModelSelection;
+  }) => Effect.Effect<AgentDeskExtractedNotes, TextGenerationError>;
+
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

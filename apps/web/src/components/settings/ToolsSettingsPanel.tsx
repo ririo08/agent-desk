@@ -185,7 +185,7 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
     <SettingsPageContainer>
       {settings && canManage && (!projectScoped || projects.length === 1) ? (
         <AgentDeskMemorySection
-          key={projects[0]?.id ?? "global"}
+          key={environmentId + ":" + (projects[0]?.id ?? "global")}
           environmentId={environmentId}
           settings={settings.agentDeskMemory}
           projectId={projects[0]?.id}

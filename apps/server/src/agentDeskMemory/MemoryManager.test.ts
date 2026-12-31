@@ -8,7 +8,8 @@ import {
   DEFAULT_AGENT_DESK_MEMORY,
   type AgentDeskMemoryScope,
 } from "@t3tools/contracts/agentDeskMemory";
-import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { AgentMemoryExtractor } from "./AgentMemoryExtractor.ts";
 import type { MemoryProvider } from "./MemoryProvider.ts";
 import { layer, MemoryEngine, MemoryHooks } from "./MemoryManager.ts";
 import * as ServerConfig from "../config.ts";
@@ -33,6 +34,7 @@ describe("Agent Desk shared memory hooks", () => {
       Effect.gen(function* () {
         const records: { scope: AgentDeskMemoryScope; text: string }[] = [];
         let extractionCalls = 0;
+        let agentCalls = 0;
         const provider: MemoryProvider = {
           recall: async (scope, query) =>
             records
@@ -54,6 +56,18 @@ describe("Agent Desk shared memory hooks", () => {
               Effect.tryPromise({
                 try: () => use(provider),
                 catch: () => new AgentDeskMemoryError({ message: "Fixture failed." }),
+              }),
+          }),
+          Layer.succeed(AgentMemoryExtractor, {
+            extract: (selection, projectId) =>
+              Effect.sync(() => {
+                expect(selection.instanceId).toBe("codex");
+                expect(selection.model).toBe("selected-model");
+                expect(projectId).toBe("project-a");
+                agentCalls++;
+                return {
+                  notes: [{ scope: "project" as const, content: "Use the existing agent." }],
+                };
               }),
           }),
           Layer.succeed(TextGenerators.TextGenerators, {
@@ -118,6 +132,31 @@ describe("Agent Desk shared memory hooks", () => {
             yield* hooks.store(turn);
             expect(extractionCalls).toBe(1);
             expect(yield* hooks.recall({ ...turn, text: "Vitest" })).toEqual([]);
+            yield* settings.updateSettings({
+              agentDeskMemory: {
+                ...enabled,
+                excludedProjects: [],
+                extractor: {
+                  kind: "agent",
+                  instanceId: ProviderInstanceId.make("codex"),
+                  driver: ProviderDriverKind.make("codex"),
+                  model: "selected-model",
+                },
+              },
+            });
+            expect(yield* hooks.captureAssistant(turn.projectId)).toBe(true);
+            yield* hooks.store({ ...turn, messageId: "agent" });
+            expect(agentCalls).toBe(1);
+            expect(extractionCalls).toBe(1);
+            expect(yield* hooks.recall({ ...turn, text: "existing agent" })).toEqual([
+              "Use the existing agent.",
+            ]);
+            yield* hooks.store({
+              ...turn,
+              text: "API token example",
+              messageId: "sensitive-agent",
+            });
+            expect(agentCalls).toBe(1);
             yield* settings.updateSettings({
               agentDeskMemory: { ...enabled, excludedProjects: [], extractor: null },
             });

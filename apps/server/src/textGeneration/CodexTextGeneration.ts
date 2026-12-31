@@ -70,6 +70,7 @@ const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknow
 type CodexTextGenerationSnapshot = Pick<ServerProvider, "models" | "version" | "installedVersion">;
 // Codex's own snake_case feature names; Codex special-cases an ephemeral "thread_title".
 const CODEX_THREAD_SOURCE = {
+  extractAgentDeskMemory: "memory_extraction",
   generateThreadTitle: "thread_title",
   generateCommitMessage: "commit_message",
   generatePrContent: "pr_content",
@@ -295,6 +296,18 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
       const snapshot = yield* getSnapshot;
       const models = snapshot.models;
       const requestedModel = modelSelection.model;
+      if (
+        operation === "extractAgentDeskMemory" &&
+        !models.some(
+          (candidate) =>
+            candidate.slug === requestedModel && candidate.supportsTextGeneration !== false,
+        )
+      ) {
+        return yield* new TextGenerationError({
+          operation,
+          detail: "The selected memory model is no longer available.",
+        });
+      }
       const listed = models.filter((candidate) => !candidate.isCustom);
       // An unlisted slug is one this account can't run, e.g. gpt-6-luna on a ChatGPT login.
       const requestedFamily = codexModelFamily(requestedModel);

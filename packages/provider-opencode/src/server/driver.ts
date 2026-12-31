@@ -1,3 +1,4 @@
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
@@ -217,6 +218,19 @@ function selectOpenCodeRuntimeTextGeneration(
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
   return {
+    extractAgentDeskMemory: (input) => {
+      const unsupported = () =>
+        Effect.fail(
+          new TextGenerationError({
+            operation: "extractAgentDeskMemory",
+            detail: "The selected OpenCode runtime does not support memory extraction.",
+          }),
+        );
+      return byOpenCodeRuntime(resolve, {
+        v1: v1.extractAgentDeskMemory?.(input) ?? unsupported(),
+        v2: v2.extractAgentDeskMemory?.(input) ?? unsupported(),
+      });
+    },
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
         v1: v1.generateCommitMessage(input),

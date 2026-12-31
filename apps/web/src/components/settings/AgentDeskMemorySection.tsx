@@ -6,6 +6,8 @@ import {
   type AgentDeskMemorySettings,
 } from "@t3tools/contracts/agentDeskMemory";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { isProviderAvailable, isProviderTextGenerationCapable } from "@t3tools/contracts/server";
+import { useEnvironmentProvidersIgnoringCheckedAt } from "../../state/environments";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT, T } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -49,11 +51,32 @@ export function AgentDeskMemorySection({
   );
   const environmentSettings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const generators = environmentSettings?.textGenerators ?? {};
-  const [extractorId, setExtractorId] = useState<string>(saved?.extractor?.instanceId ?? "");
+  const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
+  const agents = (providersByEnvironment.get(environmentId) ?? []).filter(
+    (provider) =>
+      provider.enabled &&
+      provider.installed &&
+      provider.status !== "error" &&
+      provider.auth.status !== "unauthenticated" &&
+      isProviderAvailable(provider) &&
+      isProviderTextGenerationCapable(provider) &&
+      provider.models.some((model) => model.supportsTextGeneration !== false),
+  );
+  const [extractorId, setExtractorId] = useState<string>(
+    saved?.extractor == null
+      ? ""
+      : ("kind" in saved.extractor ? "agent:" : "api:") + saved.extractor.instanceId,
+  );
   const [extractorModel, setExtractorModel] = useState(saved?.extractor?.model ?? "");
-  const candidateGenerator = extractorId
-    ? generators[ProviderInstanceId.make(extractorId)]
+  const candidateGenerator = extractorId.startsWith("api:")
+    ? generators[ProviderInstanceId.make(extractorId.slice(4))]
     : undefined;
+  const candidateAgent = extractorId.startsWith("agent:")
+    ? agents.find((agent) => agent.instanceId === extractorId.slice(6))
+    : undefined;
+  const agentModels =
+    candidateAgent?.models.filter((model) => model.supportsTextGeneration !== false) ?? [];
+  const selectedAgentModel = agentModels.find((model) => model.slug === extractorModel);
   const [confirmDownload, setConfirmDownload] = useState(false);
   const [search, setSearch] = useState("");
   const [indexRepair, setIndexRepair] = useState<{ repaired: number; remaining: number } | null>(
@@ -229,7 +252,7 @@ export function AgentDeskMemorySection({
       )}
       <SettingsRow
         title={gt`AI-assisted note extraction`}
-        description={gt`Optional. Sends a bounded user message and final answer to the explicitly selected text generator. Choose a local generator to keep the text on this machine. No automatic provider fallback.`}
+        description={gt`Optional. Uses the selected coding agent or text generator for one additional request after a completed turn. Only bounded messages are sent, and normal provider usage limits or costs apply. No automatic provider fallback.`}
         control={
           <span className="text-xs text-muted-foreground">
             {settings.extractor
@@ -247,10 +270,10 @@ export function AgentDeskMemorySection({
           <label
             className="block text-xs font-medium"
             htmlFor="memory-extractor"
-          >{gt`Text generator`}</label>
+          >{gt`Extraction provider`}</label>
           <select
             id="memory-extractor"
-            aria-label={gt`Text generator`}
+            aria-label={gt`Extraction provider`}
             className="w-full rounded-md border bg-background p-2 text-sm"
             disabled={disabled || !settings.autoStore}
             value={extractorId}
@@ -258,30 +281,65 @@ export function AgentDeskMemorySection({
               const id = event.target.value;
               setExtractorId(id);
               const selection = environmentSettings?.textGenerationModelSelection;
-              setExtractorModel(selection?.instanceId === id ? selection.model : "");
+              const agent = agents.find((candidate) => id === "agent:" + candidate.instanceId);
+              const models =
+                agent?.models.filter((model) => model.supportsTextGeneration !== false) ?? [];
+              setExtractorModel(
+                agent
+                  ? (models.find((model) => model.isDefault)?.slug ?? models[0]?.slug ?? "")
+                  : selection && id === "api:" + selection.instanceId
+                    ? selection.model
+                    : "",
+              );
             }}
           >
-            <option value="">{gt`Choose a text generator`}</option>
-            {Object.entries(generators)
-              .filter(([, config]) => config.enabled)
-              .map(([id, config]) => (
-                <option key={id} value={id}>
-                  {config.label ?? config.baseUrl}
+            <option value="">{gt`Choose a model provider`}</option>
+            <optgroup label={gt`Coding agents`}>
+              {agents.map((agent) => (
+                <option key={agent.instanceId} value={"agent:" + agent.instanceId}>
+                  {agent.displayName ?? agent.driver}
                 </option>
               ))}
+            </optgroup>
+            <optgroup label={gt`Text generators`}>
+              {Object.entries(generators)
+                .filter(([, config]) => config.enabled)
+                .map(([id, config]) => (
+                  <option key={id} value={"api:" + id}>
+                    {config.label ?? config.baseUrl}
+                  </option>
+                ))}
+            </optgroup>
           </select>
           <label
             className="block text-xs font-medium"
             htmlFor="memory-extractor-model"
           >{gt`Model ID`}</label>
-          <input
-            id="memory-extractor-model"
-            className="w-full rounded-md border bg-background p-2 text-sm"
-            value={extractorModel}
-            maxLength={256}
-            disabled={disabled || !settings.autoStore}
-            onChange={(event) => setExtractorModel(event.target.value)}
-          />
+          {candidateAgent ? (
+            <select
+              id="memory-extractor-model"
+              className="w-full rounded-md border bg-background p-2 text-sm"
+              value={extractorModel}
+              disabled={disabled || !settings.autoStore}
+              onChange={(event) => setExtractorModel(event.target.value)}
+            >
+              <option value="">{gt`Choose a model`}</option>
+              {agentModels.map((model) => (
+                <option key={model.slug} value={model.slug}>
+                  {model.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id="memory-extractor-model"
+              className="w-full rounded-md border bg-background p-2 text-sm"
+              value={extractorModel}
+              maxLength={256}
+              disabled={disabled || !settings.autoStore}
+              onChange={(event) => setExtractorModel(event.target.value)}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
@@ -289,18 +347,28 @@ export function AgentDeskMemorySection({
               disabled={
                 disabled ||
                 !settings.autoStore ||
-                !candidateGenerator?.enabled ||
+                (!candidateGenerator?.enabled && !selectedAgentModel) ||
                 !extractorModel.trim()
               }
               onClick={() => {
-                if (candidateGenerator && extractorId)
+                if (candidateAgent && selectedAgentModel) {
                   void save({
                     extractor: {
-                      instanceId: ProviderInstanceId.make(extractorId),
+                      kind: "agent",
+                      instanceId: candidateAgent.instanceId,
+                      driver: candidateAgent.driver,
+                      model: selectedAgentModel.slug,
+                    },
+                  });
+                } else if (candidateGenerator?.enabled) {
+                  void save({
+                    extractor: {
+                      instanceId: ProviderInstanceId.make(extractorId.slice(4)),
                       model: extractorModel.trim(),
                       baseUrl: candidateGenerator.baseUrl,
                     },
                   });
+                }
               }}
             >
               <T>Apply extraction model</T>
@@ -316,11 +384,11 @@ export function AgentDeskMemorySection({
               </Button>
             )}
           </div>
-          {Object.keys(generators).length === 0 && (
+          {agents.length === 0 && !Object.values(generators).some((config) => config.enabled) && (
             <p className="text-xs text-muted-foreground">
               <T>
-                Add a text generator in Settings → Providers first. Explicit notes still work
-                without one.
+                Enable a coding agent or text generator in Settings → Providers first. Explicit
+                notes still work without one.
               </T>
             </p>
           )}
