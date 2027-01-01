@@ -15,6 +15,17 @@ import { useEffect, useRef, useState } from "react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import {
+  Select,
+  SelectGroup,
+  SelectGroupLabel,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from "../ui/select";
+import { Textarea } from "../ui/textarea";
 import { Switch } from "../ui/switch";
 import { SettingsSection, SettingsRow } from "./settingsLayout";
 import { serverEnvironment } from "../../state/server";
@@ -77,6 +88,12 @@ export function AgentDeskMemorySection({
   const agentModels =
     candidateAgent?.models.filter((model) => model.supportsTextGeneration !== false) ?? [];
   const selectedAgentModel = agentModels.find((model) => model.slug === extractorModel);
+  const enabledGenerators = Object.entries(generators).filter(([, config]) => config.enabled);
+  const selectedProviderLabel = candidateAgent
+    ? (candidateAgent.displayName ?? candidateAgent.driver)
+    : candidateGenerator?.enabled
+      ? (candidateGenerator.label ?? candidateGenerator.baseUrl)
+      : null;
   const [confirmDownload, setConfirmDownload] = useState(false);
   const [search, setSearch] = useState("");
   const [indexRepair, setIndexRepair] = useState<{ repaired: number; remaining: number } | null>(
@@ -271,14 +288,11 @@ export function AgentDeskMemorySection({
             className="block text-xs font-medium"
             htmlFor="memory-extractor"
           >{gt`Extraction provider`}</label>
-          <select
-            id="memory-extractor"
-            aria-label={gt`Extraction provider`}
-            className="w-full rounded-md border bg-background p-2 text-sm"
+          <Select
+            value={selectedProviderLabel === null ? null : extractorId}
             disabled={disabled || !settings.autoStore}
-            value={extractorId}
-            onChange={(event) => {
-              const id = event.target.value;
+            onValueChange={(value) => {
+              const id = value ?? "";
               setExtractorId(id);
               const selection = environmentSettings?.textGenerationModelSelection;
               const agent = agents.find((candidate) => id === "agent:" + candidate.instanceId);
@@ -293,47 +307,66 @@ export function AgentDeskMemorySection({
               );
             }}
           >
-            <option value="">{gt`Choose a model provider`}</option>
-            <optgroup label={gt`Coding agents`}>
-              {agents.map((agent) => (
-                <option key={agent.instanceId} value={"agent:" + agent.instanceId}>
-                  {agent.displayName ?? agent.driver}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={gt`Text generators`}>
-              {Object.entries(generators)
-                .filter(([, config]) => config.enabled)
-                .map(([id, config]) => (
-                  <option key={id} value={"api:" + id}>
-                    {config.label ?? config.baseUrl}
-                  </option>
-                ))}
-            </optgroup>
-          </select>
+            <SelectTrigger
+              id="memory-extractor"
+              aria-label={gt`Extraction provider`}
+              className="min-w-0"
+            >
+              <SelectValue>{selectedProviderLabel ?? gt`Choose a model provider`}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup alignItemWithTrigger={false}>
+              <SelectItem value="">{gt`Choose a model provider`}</SelectItem>
+              {agents.length > 0 && (
+                <SelectGroup>
+                  <SelectGroupLabel>{gt`Coding agents`}</SelectGroupLabel>
+                  {agents.map((agent) => (
+                    <SelectItem key={agent.instanceId} value={"agent:" + agent.instanceId}>
+                      {agent.displayName ?? agent.driver}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+              {enabledGenerators.length > 0 && (
+                <SelectGroup>
+                  <SelectGroupLabel>{gt`Text generators`}</SelectGroupLabel>
+                  {enabledGenerators.map(([id, config]) => (
+                    <SelectItem key={id} value={"api:" + id}>
+                      {config.label ?? config.baseUrl}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+            </SelectPopup>
+          </Select>
           <label
             className="block text-xs font-medium"
             htmlFor="memory-extractor-model"
           >{gt`Model ID`}</label>
           {candidateAgent ? (
-            <select
-              id="memory-extractor-model"
-              className="w-full rounded-md border bg-background p-2 text-sm"
-              value={extractorModel}
+            <Select
+              value={selectedAgentModel?.slug ?? null}
               disabled={disabled || !settings.autoStore}
-              onChange={(event) => setExtractorModel(event.target.value)}
+              onValueChange={(value) => setExtractorModel(value ?? "")}
             >
-              <option value="">{gt`Choose a model`}</option>
-              {agentModels.map((model) => (
-                <option key={model.slug} value={model.slug}>
-                  {model.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                id="memory-extractor-model"
+                aria-label={gt`Model ID`}
+                className="min-w-0"
+              >
+                <SelectValue>{selectedAgentModel?.name ?? gt`Choose a model`}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup alignItemWithTrigger={false}>
+                <SelectItem value="">{gt`Choose a model`}</SelectItem>
+                {agentModels.map((model) => (
+                  <SelectItem key={model.slug} value={model.slug}>
+                    {model.name}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
           ) : (
-            <input
+            <Input
               id="memory-extractor-model"
-              className="w-full rounded-md border bg-background p-2 text-sm"
               value={extractorModel}
               maxLength={256}
               disabled={disabled || !settings.autoStore}
@@ -384,7 +417,7 @@ export function AgentDeskMemorySection({
               </Button>
             )}
           </div>
-          {agents.length === 0 && !Object.values(generators).some((config) => config.enabled) && (
+          {agents.length === 0 && enabledGenerators.length === 0 && (
             <p className="text-xs text-muted-foreground">
               <T>
                 Enable a coding agent or text generator in Settings → Providers first. Explicit
@@ -570,9 +603,9 @@ export function AgentDeskMemorySection({
                 ? gt`New global note (shared across projects)`
                 : gt`New project note`}
           </label>
-          <textarea
+          <Textarea
             id="memory-note"
-            className="min-h-20 w-full rounded-md border bg-background p-2 text-sm"
+            rows={3}
             value={draft}
             maxLength={4000}
             onChange={(event) => setDraft(event.target.value)}
@@ -613,11 +646,10 @@ export function AgentDeskMemorySection({
           <p className="text-xs text-muted-foreground">
             <T>Showing up to 100 recent notes.</T>
           </p>
-          <input
+          <Input
             type="search"
             aria-label={gt`Search saved notes`}
             placeholder={gt`Search saved notes`}
-            className="w-full rounded-md border bg-background p-2 text-sm"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
