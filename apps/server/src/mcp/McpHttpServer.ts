@@ -1,3 +1,4 @@
+import { MemoryToolkit, memoryHandlers } from "../agentDeskMemory/MemoryMcp.ts";
 import { graphemePrefix } from "@t3tools/shared/graphemes";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
@@ -1653,6 +1654,8 @@ export const layerPreviewToolkit = Layer.mergeAll(
   layerPreviewSnapshotRegistration,
 );
 
+export const layerMemoryToolkit = toolkitRegistration(MemoryToolkit, memoryHandlers);
+
 export const layerOrchestratorToolkit = servedToolkitRegistration(
   OrchestratorToolkit,
   OrchestratorHandlers.layer,
@@ -1756,6 +1759,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 export const layerTools = Layer.mergeAll(
   layerPreviewToolkit,
   layerOrchestratorToolkit,
+  layerMemoryToolkit,
   layerThreadToolkit,
   layerWorkflowToolkit,
   layerAttachmentToolkit,

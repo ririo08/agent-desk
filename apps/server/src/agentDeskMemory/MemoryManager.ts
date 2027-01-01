@@ -32,6 +32,9 @@ type Turn = {
   messageId: string;
   text: string;
   assistantText?: string;
+  sharedOnly?: boolean;
+  completionOnly?: boolean;
+  reports?: readonly string[];
 };
 export class MemoryHooks extends Context.Reference<{
   readonly recall: (turn: Turn) => Effect.Effect<readonly string[]>;
@@ -47,7 +50,9 @@ export class MemoryHooks extends Context.Reference<{
 
 function scopes(turn: Turn, settings: AgentDeskMemorySettings): AgentDeskMemoryScope[] {
   return [
-    { kind: "thread", projectId: turn.projectId, threadId: turn.threadId },
+    ...(turn.sharedOnly
+      ? []
+      : [{ kind: "thread", projectId: turn.projectId, threadId: turn.threadId } as const]),
     { kind: "project", projectId: turn.projectId },
     ...(settings.shareGlobal ? [{ kind: "global" } as const] : []),
   ];
@@ -175,18 +180,20 @@ export const layer = Layer.effect(
       store: Effect.fn("MemoryHooks.store")(
         function* (turn: Turn) {
           const value = yield* settings;
-          if (!active(value, turn.projectId) || !value.autoStore) return;
-          const explicit = selectDurableStatements(turn.text).map((content) => ({
-            scope: /^(?:thread memory|引き継ぎ)[:：]/i.test(content)
-              ? ("thread" as const)
-              : ("project" as const),
-            content,
-          }));
+          if (turn.sharedOnly || !active(value, turn.projectId) || !value.autoStore) return;
+          const explicit = (turn.completionOnly ? [] : selectDurableStatements(turn.text)).map(
+            (content) => ({
+              scope: /^(?:thread memory|引き継ぎ)[:：]/i.test(content)
+                ? ("thread" as const)
+                : ("project" as const),
+              content,
+            }),
+          );
           // Persist explicit user decisions immediately, before any additional model request.
           if (explicit.length > 0) yield* persistNotes(turn, value, explicit, "explicit");
           const prompt =
             value.extractor && turn.assistantText !== undefined
-              ? buildExtractionPrompt(turn.text, turn.assistantText)
+              ? buildExtractionPrompt(turn.text, turn.assistantText, turn.reports)
               : undefined;
           if (!prompt || !value.extractor) return;
           const selected = value.extractor;
