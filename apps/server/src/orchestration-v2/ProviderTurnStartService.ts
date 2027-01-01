@@ -1,3 +1,4 @@
+import { planMemoryTurn, readMemoryReports } from "../agentDeskMemory/DelegatedMemory.ts";
 import {
   CommandId,
   RunId,
@@ -3789,6 +3790,15 @@ export const layer: Layer.Layer<
           ),
         loadUnsettledWork: runControls.loadUnsettledWork,
         memorySourceText: message.text,
+        loadMemoryPlan: () =>
+          planMemoryTurn(
+            projectionStore,
+            projection.thread,
+            message,
+            manualResume && unsentResumeMessage === undefined,
+          ),
+        loadMemoryReports: () =>
+          readMemoryReports(projectionStore, projection.thread, runningRun.id, message),
         message: {
           messageId: message.id,
           text: userText,

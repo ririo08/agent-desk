@@ -1,3 +1,4 @@
+import type { MemoryTurnPlan } from "../agentDeskMemory/DelegatedMemory.ts";
 import * as AgentDeskMemory from "../agentDeskMemory/MemoryManager.ts";
 import { appendRecalledMemory, shouldUseMemory } from "../agentDeskMemory/memoryPolicy.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
@@ -790,6 +791,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
     ProviderAdapter.ProviderAdapterError
   >;
   readonly memorySourceText?: string;
+  readonly loadMemoryPlan?: () => Effect.Effect<MemoryTurnPlan>;
+  readonly loadMemoryReports?: () => Effect.Effect<readonly string[]>;
   readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
@@ -1431,18 +1434,34 @@ export const layer: Layer.Layer<
         if (responseStreamingMode === null) {
           return;
         }
+        const memoryEnabled = yield* serverSettings.getSettings.pipe(
+          Effect.map((settings) => settings.agentDeskMemory?.enabled === true),
+          Effect.orElseSucceed(() => false),
+        );
+        const fallbackEligible =
+          memoryEnabled &&
+          shouldUseMemory(input.message, input.resume === true) &&
+          !isDelegatedAppThread(input.appThread) &&
+          input.appThread.workflowRun === undefined &&
+          (input.appThread.linkOrigin === undefined || input.appThread.linkOrigin.adopted === true);
+        const plan: MemoryTurnPlan =
+          memoryEnabled && input.loadMemoryPlan
+            ? yield* input.loadMemoryPlan()
+            : {
+                recall: fallbackEligible ? "all" : "none",
+                store: fallbackEligible ? "user" : "none",
+                sourceText: input.memorySourceText ?? input.message.text,
+              };
         const memoryTurn = {
           projectId: input.appThread.projectId,
           threadId: input.run.threadId,
           messageId: input.message.messageId,
-          text: input.memorySourceText ?? input.message.text,
+          text: plan.sourceText,
+          ...(plan.recall === "shared" ? { sharedOnly: true } : {}),
+          ...(plan.store === "completion" ? { completionOnly: true } : {}),
         };
-        const memoryEligible =
-          shouldUseMemory(input.message, input.resume === true) &&
-          input.appThread.workflowRun === undefined &&
-          (input.appThread.linkOrigin === undefined || input.appThread.linkOrigin.adopted === true);
         const captureMemoryAssistant =
-          memoryEligible && (yield* memory.captureAssistant(memoryTurn.projectId));
+          plan.store !== "none" && (yield* memory.captureAssistant(memoryTurn.projectId));
         let memoryAssistantText = "";
         const terminalEvent = yield* Ref.make<ProviderTerminalEvent | null>(null);
         const latestTurnItemOrdinal = yield* Ref.make(input.providerTurnOrdinal * 100);
@@ -1625,18 +1644,23 @@ export const layer: Layer.Layer<
           yield* Ref.set(rootRunFinalized, true);
           if (
             terminalCommitted &&
-            memoryEligible &&
+            plan.store !== "none" &&
             terminal.status === "completed" &&
             terminal.promptDropped !== true
           ) {
-            yield* memory
-              .store({
+            yield* Effect.gen(function* () {
+              const reports =
+                captureMemoryAssistant && input.loadMemoryReports
+                  ? yield* input.loadMemoryReports()
+                  : [];
+              if (plan.store === "completion" && reports.length === 0) return;
+              yield* memory.store({
                 ...memoryTurn,
-                ...(captureMemoryAssistant && memoryAssistantText
-                  ? { assistantText: memoryAssistantText }
+                ...(captureMemoryAssistant && (memoryAssistantText || reports.length)
+                  ? { assistantText: memoryAssistantText, reports }
                   : {}),
-              })
-              .pipe(Effect.forkIn(scope));
+              });
+            }).pipe(Effect.forkIn(scope));
           }
         });
         // The stored rows of the work this run still tracks as open on the given threads.
@@ -2824,7 +2848,7 @@ export const layer: Layer.Layer<
                 mcpAppModelContext,
                 input.run.threadId,
               );
-              const recalled = memoryEligible ? yield* memory.recall(memoryTurn) : [];
+              const recalled = plan.recall !== "none" ? yield* memory.recall(memoryTurn) : [];
               const memoryText = appendRecalledMemory(input.message.text, recalled);
               // Ingestion can settle the run during the context read. A failed
               // ownership read fails the start below.
