@@ -121,6 +121,26 @@ describe("Agent Desk shared memory hooks", () => {
             expect(
               yield* hooks.recall({ ...turn, threadId: "thread-two", text: "Vitest" }),
             ).toEqual(["Project uses Vitest."]);
+            records.push({ scope: { kind: "global" }, text: "Global Vitest preference." });
+            expect(yield* hooks.recall({ ...turn, sharedOnly: true, text: "Vitest" })).toEqual([
+              "Project uses Vitest.",
+              "Global Vitest preference.",
+            ]);
+            yield* settings.updateSettings({ agentDeskMemory: { ...enabled, shareGlobal: false } });
+            expect(yield* hooks.recall({ ...turn, sharedOnly: true, text: "Vitest" })).toEqual([
+              "Project uses Vitest.",
+            ]);
+            yield* hooks.store({
+              ...turn,
+              sharedOnly: true,
+              text: "Remember: child must not write",
+            });
+            expect(extractionCalls).toBe(1);
+            expect(records.some((record) => record.text.includes("child must not write"))).toBe(
+              false,
+            );
+            records.pop();
+            yield* settings.updateSettings({ agentDeskMemory: enabled });
             expect(
               yield* hooks.recall({ ...turn, projectId: "project-b", text: "Vitest" }),
             ).toEqual([]);
@@ -163,6 +183,19 @@ describe("Agent Desk shared memory hooks", () => {
             yield* hooks.store({ ...turn, text: "Remember: use Bun", messageId: "explicit" });
             expect(extractionCalls).toBe(1);
             expect(yield* hooks.recall({ ...turn, text: "Bun" })).toEqual(["Remember: use Bun"]);
+            yield* settings.updateSettings({ agentDeskMemory: enabled });
+            yield* hooks.store({
+              ...turn,
+              messageId: "completion",
+              completionOnly: true,
+              text: "Remember: already recorded",
+              assistantText: "The delegated review completed, with the test runner confirmed.",
+              reports: ["The project uses Vitest."],
+            });
+            expect(extractionCalls).toBe(2);
+            expect(records.some((record) => record.text === "Remember: already recorded")).toBe(
+              false,
+            );
           }).pipe(Effect.provide(layer.pipe(Layer.provideMerge(base)))),
         );
       }),
